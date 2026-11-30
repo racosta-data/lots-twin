@@ -20,7 +20,7 @@ Decisions marked "delegated" were taken by the assistant after the maintainer as
 | F5 | Always 9 evaluation rows per scene | Rows only up to the stop | Uniform counts keep conservation and views simple |
 | F6 | C2 compares the metadata offset to the baseline and bounds DN at 32767 | Fixed reflectance range | ESA documents the offset by baseline (-1000 from 04.00), DN 0 as NoData and DN up to 32767; the offset is read from metadata, not hard-coded |
 | S1 | Source: Copernicus Data Space Ecosystem, STAC for discovery and OData for checksum and download | Public COG mirrors | The mirrors may not publish a checksum, which A2 needs. Verify in probe PR1 |
-| S2 | Supported baselines 04.00, 05.00, 05.09, 05.10, 05.11 | Accept any version | An unseen baseline could change the radiometry; failing it forces a deliberate review |
+| S2 | Supported baselines 04.00, 05.00, 05.09, 05.10, 05.11, 05.12, 05.13 | Accept any version | An unseen baseline could change the radiometry; failing it forces a deliberate review |
 | S3 | Required bands B02, B03, B04, B08, SCL | All bands | Enough for true colour, vegetation index and the cloud mask |
 | S5 | Viewer: MapLibre GL JS with PMTiles on static storage | Mapbox tilesets | No account, token or quota; the round-trip check becomes a hash and count comparison. The publisher stays swappable |
 | S6 | Publish mask, footprints with zone and code, monthly coverage; no imagery | Publish imagery tiles | Imagery tiles are resampled data, which conflicts with the project principle |

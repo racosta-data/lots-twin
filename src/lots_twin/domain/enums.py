@@ -1,26 +1,26 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class State(str, Enum):
-    PASS = "PASS"
+class State(StrEnum):
+    PASS = "PASS"  # noqa: S105  # a cell state, not a password # nosec B105
     FAIL = "FAIL"
     UNKNOWN = "UNKNOWN"
 
 
-class Subreason(str, Enum):
+class Subreason(StrEnum):
     NOT_EVALUATED = "NOT_EVALUATED"
     MISSING_INPUT = "MISSING_INPUT"
     VECTOR_TRACK_FAILED = "VECTOR_TRACK_FAILED"
     RULE_NOT_EFFECTIVE = "RULE_NOT_EFFECTIVE"
 
 
-class Zone(str, Enum):
+class Zone(StrEnum):
     VALIDATED = "validated"
     REJECTED = "rejected"
     UNKNOWN = "unknown"
 
 
-class DQCode(str, Enum):
+class DQCode(StrEnum):
     DQ_501 = "DQ-501"  # required field null (V3)
     DQ_506 = "DQ-506"  # unknown state, nothing inferred
     DQ_510 = "DQ-510"  # CRS present but invalid or incoherent (B1)

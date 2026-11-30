@@ -17,6 +17,7 @@ src/lots_twin/domain/vector_track.py
 src/lots_twin/pipeline/__init__.py
 src/lots_twin/pipeline/cases.py
 src/lots_twin/pipeline/catalog.py
+src/lots_twin/pipeline/cdse.py
 src/lots_twin/pipeline/cli.py
 src/lots_twin/pipeline/conservation.py
 src/lots_twin/pipeline/determinism.py
@@ -24,6 +25,11 @@ src/lots_twin/pipeline/learning.py
 src/lots_twin/pipeline/runner.py
 src/lots_twin/pipeline/storage.py
 src/lots_twin/pipeline/views.py
+tests/test_baselines.py
 tests/test_cases.py
-tests/test_maze.py
+tests/test_catalog.py
+tests/test_cdse.py
+tests/test_cli.py
+tests/test_domain.py
 tests/test_pipeline.py
+tests/test_storage.py
