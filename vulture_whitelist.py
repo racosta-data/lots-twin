@@ -1,0 +1,21 @@
+"""Names that look unused today but are part of the contract. Listing them here is a conscious decision.
+
+Each line is a reference that tells vulture the name is intentional.
+"""
+
+from lots_twin.domain.enums import DQCode, Subreason
+from lots_twin.pipeline import cases, cdse, determinism, learning, runner, storage, views
+
+Subreason.RULE_NOT_EFFECTIVE  # reserved: no effective rule version for a date (contract 3.2)
+DQCode.DQ_570  # reserved: publication not verified, used when the publisher exists (contract 10)
+views.cell_memory  # used by the learning layer and its tests, not yet by a CLI command
+views.drift_alerts
+storage.raw_file  # A1 will use these when the context builder exists
+storage.scene_exists_in_raw
+cdse.get_token_password  # fallback login used by scripts/pr1_probe.py
+# Implemented and tested, waiting for the pipeline orchestration that will call them (phase L3)
+cases.clean_vector
+cases.Case.description  # documentation field of a case file
+determinism.stable_hash
+learning.suggest_threshold
+runner.run_batch

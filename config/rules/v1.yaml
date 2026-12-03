@@ -3,7 +3,7 @@
 version: 1
 effective_from: null          # set when C3 is calibrated and approved
 approved_by: null
-justification: initial catalog; decisions S2, S3, F6 applied; C3 pending calibration
+justification: S2 amended after probe PR1 (05.12 and 05.13 observed in real data); C3 pending calibration
 
 vector_track:                 # runs once per layer version
   V1: {name: geometry_valid,       cost_rank: 1, error_code: DQ-541, status: active}
@@ -14,7 +14,7 @@ scene_maze:                   # rows ordered by cost, stop at first non-PASS
   A1: {name: identity_unique,    row: A, cost_rank: 1, error_code: DQ-530, inputs: [scene_id, registry_lookup], status: active}
   A2: {name: integrity,          row: A, cost_rank: 2, error_code: DQ-550, inputs: [file, hash_published, hash_received], status: active}
   A3: {name: baseline_supported, row: A, cost_rank: 3, error_code: DQ-531, inputs: [baseline],
-       params: {supported: ["04.00", "05.00", "05.09", "05.10", "05.11"], expected_boa_add_offset: -1000}, status: active}
+       params: {supported: ["04.00", "05.00", "05.09", "05.10", "05.11", "05.12", "05.13"], expected_boa_add_offset: -1000}, status: active}
   B1: {name: crs_coherent,       row: B, cost_rank: 4, error_code: DQ-510, inputs: [crs_metadata, crs_file], status: active}
   B2: {name: footprint_coherent, row: B, cost_rank: 5, error_code: DQ-511, inputs: [footprint, bbox, raster_bounds], status: active}
   B3: {name: territory_covered,  row: B, cost_rank: 6, error_code: DQ-512, inputs: [footprint, territory_geom], params: {min_covered_pct: 100}, status: active}

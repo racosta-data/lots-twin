@@ -1,0 +1,14 @@
+
+# secrets, data and caches
+.env
+.env.*
+!.env.example
+data/
+__pycache__/
+*.pyc
+.coverage
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/

@@ -1,4 +1,8 @@
+from typing import Any
+
 import duckdb
+
+from ..domain.errors import ContractError
 
 CELL_MEMORY_SQL = """
 SELECT cell, territory_code,
@@ -8,7 +12,7 @@ SELECT cell, territory_code,
        min(evaluated_at) AS first_seen,
        max(evaluated_at) AS last_seen,
        max(evaluated_at) FILTER (WHERE state <> 'PASS' AND subreason IS DISTINCT FROM 'NOT_EVALUATED') AS last_non_pass
-FROM read_parquet('{glob}')
+FROM read_parquet(?)
 GROUP BY cell, territory_code
 ORDER BY territory_code, cell
 """
@@ -19,21 +23,27 @@ SELECT run_id, cell,
        count(*) FILTER (WHERE state = 'FAIL')           AS failed,
        round(count(*) FILTER (WHERE state = 'FAIL')::DOUBLE
              / nullif(count(*) FILTER (WHERE state IN ('PASS','FAIL')), 0), 3) AS fail_rate
-FROM read_parquet('{glob}')
+FROM read_parquet(?)
 GROUP BY run_id, cell
-HAVING count(*) FILTER (WHERE state IN ('PASS','FAIL')) >= {min_scenes}
+HAVING count(*) FILTER (WHERE state IN ('PASS','FAIL')) >= ?
    AND count(*) FILTER (WHERE state = 'FAIL')::DOUBLE
-       / count(*) FILTER (WHERE state IN ('PASS','FAIL')) > {max_fail_rate}
+       / count(*) FILTER (WHERE state IN ('PASS','FAIL')) > ?
 ORDER BY run_id, cell
 """
 
-
-def cell_memory(glob: str) -> list:
-    """The persistent switch of the maze: per cell and territory, what has been seen so far."""
-    return duckdb.sql(CELL_MEMORY_SQL.format(glob=glob)).fetchall()
+Row = tuple[Any, ...]
 
 
-def drift_alerts(glob: str, min_scenes: int = 5, max_fail_rate: float = 0.5) -> list:
+def cell_memory(glob: str) -> list[Row]:
+    """The persistent switch of the maze. Columns: cell, territory_code, pass_count, fail_count,
+    unknown_count, first_seen, last_seen, last_non_pass."""
+    return duckdb.execute(CELL_MEMORY_SQL, [glob]).fetchall()
+
+
+def drift_alerts(glob: str, min_scenes: int = 5, max_fail_rate: float = 0.5) -> list[Row]:
     """Cells failing for more than max_fail_rate of the evaluated scenes in one run.
-    Usually the source changed (for example a new baseline), not the atmosphere."""
-    return duckdb.sql(DRIFT_SQL.format(glob=glob, min_scenes=min_scenes, max_fail_rate=max_fail_rate)).fetchall()
+    Columns: run_id, cell, evaluated, failed, fail_rate. Usually the source changed (for example a new
+    baseline), not the atmosphere."""
+    if min_scenes < 1 or not 0 <= max_fail_rate <= 1:
+        raise ContractError("min_scenes must be 1 or more and max_fail_rate between 0 and 1")
+    return duckdb.execute(DRIFT_SQL, [glob, min_scenes, max_fail_rate]).fetchall()

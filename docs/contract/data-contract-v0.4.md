@@ -24,14 +24,14 @@ Items marked "delegated" were decided by the assistant on 26 Nov 2026 under the 
 | F5 | Always 9 evaluation rows per scene | Approved (delegated) |
 | F6 | C2 defined from the product metadata offset (section 6.5) | Approved (delegated) |
 | S1 | Source: Copernicus Data Space Ecosystem (STAC + OData) | Decided (delegated), verify in PR1 |
-| S2 | Supported baselines: 04.00, 05.00, 05.09, 05.10, 05.11 | Decided (delegated) |
+| S2 | Supported baselines: 04.00, 05.00, 05.09, 05.10, 05.11, 05.12, 05.13 | Decided (delegated) |
 | S3 | Required bands: B02, B03, B04, B08, SCL | Decided (delegated) |
 | S5 | Viewer: MapLibre GL JS with PMTiles on static storage | Decided (delegated) |
 | S6 | Publication scope: mask, footprints with zone and code, monthly coverage. No imagery in v1 | Decided (delegated) |
 | S7 | C3 threshold: calibration protocol defined (section 6.2); the value needs real data | Pending data (PR4) |
 | S8 | Contract owner: repository maintainer `racosta-data` | Decided |
 | M1 | No `audit_event` table; the path is rebuilt from `evaluation`, `run` and the `publication` manifest | Approved |
-| M2 | No DuckDB registry in v1: A1 checks `data/raw/<scene_id>`; evaluations are Parquet files per run, queried with DuckDB | Approved |
+| M2 | No DuckDB registry in v1: A1 checks for the finished file `data/raw/<scene_id>.zip` (a `.part` file never counts); evaluations are Parquet files per run, queried with DuckDB | Approved |
 | M3 | Code in two packages (`domain`, `pipeline`) until there is a concrete reason to split | Approved |
 | M4 | Build order: pure rules for all 9 cells and the 20 case tests first, then real measurement for A1, A2, B3, C3, then B1, B2, C1, C2 | Approved, step 1 done |
 | M5 | New documents are frozen until real data exists | Approved |
@@ -100,7 +100,7 @@ UTC, ISO 8601. Percentages in [0, 100] with 2 decimals. Distances in meters, are
 
 ## 4. Input contract: scene
 
-Source v1 (decision S1): Sentinel-2 level L2A from the Copernicus Data Space Ecosystem. Discovery uses its STAC catalogue; download and checksum use its OData service. An account is required and usage quotas apply. STAC item ids are product names and become `scene_id`. Terms of use, quotas and checksum availability are verified in probe PR1.
+Source v1 (decision S1): Sentinel-2 level L2A from the Copernicus Data Space Ecosystem. Discovery uses its STAC catalogue; download and checksum use its OData service. An account is required and usage quotas apply. STAC item ids are product names and become `scene_id`. Terms of use, quotas and checksum availability are verified in probe PR1. A download is written as a `.part` file and renamed only when its size matches what the server announced, and the token is only sent to Copernicus hosts.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -116,7 +116,7 @@ Source v1 (decision S1): Sentinel-2 level L2A from the Copernicus Data Space Eco
 | `scene_cloud_pct` | % | No | Provider's global metadata. **Does not decide** |
 | `territory_cloud_pct` | % | Computed | Clipped to the territory. Informative |
 | `usable_coverage` | % | Computed | Observed pixels inside the territory. **Decides in C3** |
-| `hash_published` | text | Yes | MD5 checksum declared by the source's OData service (A2). Availability verified in probe PR1 |
+| `hash_published` | text | Yes | MD5 checksum declared by the source's OData service (A2). It detects corruption, not deliberate tampering. Present for 87 of 87 products in probe PR1 |
 | `hash_received` | text | Computed | Hash of the downloaded file (A2) |
 | `territory_code`, `territory_level` | text | Yes | Municipality, department or country |
 | `zone` | enum | Computed | `validated`, `rejected`, `unknown` |
@@ -146,7 +146,7 @@ Source and license are constants per source and live once in `config/sources/`.
 
 ### 5.2 Vector track (3x1 in v1, runs once per layer version)
 
-If any check fails, no scene is evaluated against that territory and its scenes are `UNKNOWN / VECTOR_TRACK_FAILED`. Each such scene still writes the 9 evaluation rows, all `UNKNOWN / VECTOR_TRACK_FAILED`, carrying the layer check code (for example `DQ-541`) in `dq_code` (F2).
+If any check fails, no scene is evaluated against that territory and its scenes are `UNKNOWN / VECTOR_TRACK_FAILED`. Each such scene still writes the 9 evaluation rows, all `UNKNOWN / VECTOR_TRACK_FAILED`, carrying the layer check code (for example `DQ-541`) in `dq_code` (F2). A layer fact that was not provided is never assumed to be fine: it blocks the track with `DQ-506`.
 
 | Check | Logic | Error |
 |---|---|---|
@@ -165,8 +165,8 @@ Rows are ordered by cost. The scene advances and stops at the first non-PASS cel
 | Row | Cell | Input | Logic | Error |
 |---|---|---|---|---|
 | **A. Admission** (metadata, file) | **A1** identity | `scene_id` | Not already in the registry | `DQ-530` |
-| | **A2** integrity | file + published hash | Hash matches and the file opens | `DQ-550` |
-| | **A3** baseline | `baseline` | In the supported list: 04.00, 05.00, 05.09, 05.10, 05.11. An unseen version fails until it is added on purpose | `DQ-531` |
+| | **A2** integrity | file + published hash | Hash matches and the file is known to open (unknown if it was not checked) | `DQ-550` |
+| | **A3** baseline | `baseline` | In the supported list: 04.00, 05.00, 05.09, 05.10, 05.11, 05.12, 05.13. An unseen version fails until it is added on purpose | `DQ-531` |
 | **B. Space** | **B1** CRS | metadata + file | Defined and coherent between both | `DQ-510` |
 | | **B2** footprint | footprint, bbox, raster | Valid geometry and bbox matches the raster | `DQ-511` |
 | | **B3** coverage | footprint + territory polygon | Polygon fully inside the footprint | `DQ-512` |
@@ -181,7 +181,7 @@ A cell whose input is absent returns `UNKNOWN / MISSING_INPUT / DQ-506`. "Value 
 | Cell | v1 value | Status |
 |---|---|---|
 | B3 | 100% of the polygon inside the footprint | Approved |
-| A3 | Supported list: 04.00, 05.00, 05.09, 05.10, 05.11 | Decided |
+| A3 | Supported list: 04.00, 05.00, 05.09, 05.10, 05.11, 05.12, 05.13 | Decided |
 | C1 | B02, B03, B04, B08, SCL | Decided |
 | C2 | Offset by baseline (section 6.5) | Decided |
 | C3 | `null` until calibrated | **Pending data** (probe PR4) |
@@ -210,7 +210,7 @@ The offset and quantification value are read from the metadata and never hard-co
 
 ### 6.4 Rule function contract
 
-`evaluate(context) -> Result` is pure: it does not read disk, write, or touch the network. Everything it needs arrives measured in `context`. A `ContextBuilder` in `pipeline/` computes hashes, CRS, bbox and pixel statistics, and it is **lazy**: row C values are computed only when a cell asks for them, so a duplicate scene that dies in A1 never pays for pixel reads.
+`evaluate(context) -> Result` is pure: it does not read disk, write, or touch the network. Everything it needs arrives measured in `context`. An impossible measurement (for example a percentage outside 0 to 100) is a `ContractError`, never a rule result. A `ContextBuilder` in `pipeline/` computes hashes, CRS, bbox and pixel statistics, and it is **lazy**: row C values are computed only when a cell asks for them, so a duplicate scene that dies in A1 never pays for pixel reads.
 
 ## 7. Output contract
 
@@ -369,7 +369,7 @@ Own namespace `DQ-xxx`, separate from HTTP codes.
 | 8 | The same maze processes Barranquilla and Atlántico without rule changes | Only `territory_code` changes |
 | 9 | Every scene has exactly 9 evaluation rows | Count check per run |
 | 10 | A run where one cell fails for more than half of the scenes raises a drift alert | Test with synthetic scenes (done) |
-| 11 | CI runs the unit tests, the 20 case fixtures and the diagram check on every push | GitHub Actions |
+| 11 | CI runs `make check` (format, lint, strict types, security, dead code, complexity, tests with coverage) and the diagram check on every push | GitHub Actions |
 
 ## 14. Data model and code mapping
 

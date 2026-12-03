@@ -6,11 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "lots-twin"
 version = "0.1.0"
 description = "Geospatial data quality maze: decides what is reliable and never invents a value."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["pyyaml>=6", "pyarrow>=14", "duckdb>=1.0"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.10", "bandit>=1.7", "vulture>=2.11",
+       "xenon>=0.9", "types-PyYAML", "pre-commit>=3.7"]
 
 [project.scripts]
 lots-twin = "lots_twin.pipeline.cli:main"
@@ -20,3 +21,35 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "S", "UP", "SIM", "C4", "PERF", "RET", "PL", "I"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.pylint]
+max-args = 8
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "PLR0913", "E702"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow.*"]
+ignore_missing_imports = true
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+# B404 and B603: the only subprocess use is a fixed "git rev-parse" run through a resolved path.
+# Revisit this skip the day a second subprocess call appears.
+skips = ["B404", "B603"]
+
+[tool.coverage.run]
+branch = true
+source = ["src/lots_twin"]
