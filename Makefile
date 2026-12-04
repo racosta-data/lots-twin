@@ -1,4 +1,4 @@
-.PHONY: install test check fmt lock simulate
+.PHONY: install test check fmt lock simulate hooks
 
 install:
 	pip install -e ".[dev]"
@@ -11,6 +11,7 @@ fmt:
 	ruff check --fix src tests scripts
 
 check:
+	python scripts/check_no_secrets.py --tracked
 	ruff format --check src tests scripts
 	ruff check src tests scripts
 	mypy
@@ -25,3 +26,9 @@ lock:
 
 simulate:
 	python -m lots_twin.pipeline.cli simulate
+
+# Installs a git hook that refuses a commit containing secrets or data files. Run once per clone.
+hooks:
+	printf '#!/bin/sh\nexec python3 scripts/check_no_secrets.py --staged\n' > .git/hooks/pre-commit
+	chmod +x .git/hooks/pre-commit
+	@echo "pre-commit hook installed"
