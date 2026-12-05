@@ -2,12 +2,12 @@
 
 Usage (from the repo root, with the venv active):
     python scripts/pr1_probe.py                                  # search only, no download
-    python scripts/pr1_probe.py --download                       # also download ONE product and compare MD5
-    python scripts/pr1_probe.py --download --password-auth       # download with your account login instead
+    python scripts/pr1_probe.py --download --password-auth       # also download ONE product and compare MD5
 
-Credentials come from CDSE_CLIENT_ID and CDSE_CLIENT_SECRET (environment or a local .env file that
-git ignores). They are never printed. With --password-auth the account password is asked at run time
-and never stored. The report is written to data/probes/ and contains no secrets.
+No stored secret is needed. The search runs without a token unless CDSE_CLIENT_ID and CDSE_CLIENT_SECRET
+are set (environment or a local .env file that git ignores). With --password-auth the account email and
+password are asked at run time and never stored. Nothing secret is ever printed. The report is written
+to data/probes/ and contains no secrets.
 """
 
 import argparse
@@ -45,6 +45,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def read_credentials() -> tuple[str, str] | None:
+    """Optional client credentials. None means: search without a token."""
     env_file = ROOT / ".env"
     cdse.load_dotenv(env_file)
     if env_file.exists() and not cdse.env_file_is_private(env_file):
@@ -53,7 +54,7 @@ def read_credentials() -> tuple[str, str] | None:
     return (client_id, secret) if client_id and secret else None
 
 
-def search(token: str, args: argparse.Namespace, supported: list[str]) -> tuple[list[JSON], JSON]:
+def search(token: str | None, args: argparse.Namespace, supported: list[str]) -> tuple[list[JSON], JSON]:
     end = date.today()
     start = end - timedelta(days=30 * args.months)
     url = cdse.build_search_url(cdse.BARRANQUILLA_BBOX, start.isoformat(), end.isoformat(), args.top)
@@ -110,18 +111,33 @@ def write_report(report: JSON, out: str) -> Path:
     return path
 
 
+def get_search_token(credentials: tuple[str, str] | None) -> str | None:
+    if credentials is None:
+        print("    skipped: no client credentials, searching without a token")
+        return None
+    token = cdse.get_token(*credentials)
+    print("    ok")
+    return token
+
+
+def download_step(args: argparse.Namespace, products: list[JSON], token: str | None) -> JSON:
+    if not args.password_auth and token is None:
+        return {"skipped": "a download needs --password-auth when there are no client credentials"}
+    try:
+        return download(products, password_token() if args.password_auth else str(token))
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"login failed: {type(exc).__name__}: {exc}{error_detail(exc)}"}
+
+
 def main() -> int:
     args = parse_args()
     credentials = read_credentials()
-    if not credentials:
-        print("Missing CDSE_CLIENT_ID or CDSE_CLIENT_SECRET (see the steps to create them in your account).")
-        return 2
     rules = yaml.safe_load((ROOT / "config/rules/v1.yaml").read_text(encoding="utf-8"))
     report: JSON = {"probe": "PR1", "date": date.today().isoformat(), "bbox_is_approximate": cdse.BARRANQUILLA_BBOX}
     print("1/3 token ...")
     try:
-        token = cdse.get_token(*credentials)
-        print("    ok\n2/3 search ...")
+        token = get_search_token(credentials)
+        print("2/3 search ...")
         products, found = search(token, args, rules["scene_maze"]["A3"]["params"]["supported"])
     except Exception as exc:  # noqa: BLE001
         print(f"Failed: {type(exc).__name__}: {exc}{error_detail(exc)}")
@@ -129,10 +145,7 @@ def main() -> int:
     report.update(found)
     print(json.dumps(found["summary"], indent=2))
     if args.download:
-        try:
-            report["download"] = download(products, password_token() if args.password_auth else token)
-        except Exception as exc:  # noqa: BLE001
-            report["download"] = {"error": f"login failed: {type(exc).__name__}: {exc}{error_detail(exc)}"}
+        report["download"] = download_step(args, products, token)
         print(json.dumps(report["download"], indent=2))
     else:
         print("3/3 download skipped (use --download to test one product)")
