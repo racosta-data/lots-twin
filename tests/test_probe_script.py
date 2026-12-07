@@ -138,3 +138,39 @@ def test_a_different_md5_is_reported_as_not_matching(
     report = run(probe, tmp_path, monkeypatch, "--download", "--password-auth")
     assert report["download"]["md5_matches"] is False
     assert report["download"]["published_md5"] == "abc123"
+
+
+def test_an_empty_password_is_caught_before_asking_the_server(
+    probe: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("builtins.input", lambda prompt="": "me@example.org")
+    monkeypatch.setattr(
+        probe.getpass, "getpass", lambda prompt="": "\x1b[200~\x1b[201~"
+    )  # a paste that carried nothing
+    asked: list[str] = []
+    monkeypatch.setattr(probe.cdse, "get_token_password", lambda *a, **k: asked.append("server") or "tok")
+    with pytest.raises(ValueError, match="arrived empty"):
+        probe.password_token()
+    assert asked == []
+
+
+def test_an_empty_email_is_caught_too(probe: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("builtins.input", lambda prompt="": "   ")
+    monkeypatch.setattr(probe.getpass, "getpass", lambda prompt="": "pw")
+    with pytest.raises(ValueError, match="arrived empty"):
+        probe.password_token()
+
+
+def test_the_login_shows_lengths_but_never_the_values(
+    probe: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("builtins.input", lambda prompt="": "me@example.org")
+    monkeypatch.setattr(probe.getpass, "getpass", lambda prompt="": "\x1b[200~My-Secret-Pw\x1b[201~")
+    seen: list[tuple[str, str]] = []
+    monkeypatch.setattr(probe.cdse, "get_token_password", lambda u, p, **k: seen.append((u, p)) or "tok")
+    assert probe.password_token() == "tok"
+    out = capsys.readouterr().out
+    assert seen == [("me@example.org", "My-Secret-Pw")]  # the paste markers were removed
+    assert "email 14 characters, password 12 characters" in out
+    assert "My-Secret-Pw" not in out
+    assert "me@example.org" not in out

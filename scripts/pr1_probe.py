@@ -69,10 +69,13 @@ def search(token: str | None, args: argparse.Namespace, supported: list[str]) ->
 def password_token() -> str:
     user = cdse.strip_paste_markers(os.environ.get("CDSE_USERNAME") or input("Copernicus account email: "))
     password = cdse.strip_paste_markers(getpass.getpass("Copernicus account password (hidden): "))
+    if not user or not password:
+        raise ValueError("the email or the password arrived empty: the paste did not reach the prompt, type it by hand")
+    print(f"    received: email {len(user)} characters, password {len(password)} characters (values are never shown)")
     try:
         return cdse.get_token_password(user, password)
     finally:
-        password = ""  # clears the variable, it is not a credential # nosec B105
+        password = ""  # nosec B105 # clears the variable, it is not a credential
 
 
 def error_detail(exc: Exception) -> str:
