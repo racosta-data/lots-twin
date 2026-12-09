@@ -1,4 +1,4 @@
-.PHONY: install test check fmt lock simulate hooks
+.PHONY: install test check fmt simulate hooks
 
 install:
 	pip install -e ".[dev]"
@@ -20,9 +20,6 @@ check:
 	xenon --max-absolute B --max-modules B --max-average A src
 	pytest -q --cov --cov-fail-under=95
 	coverage report --include='src/lots_twin/domain/*' --fail-under=100
-
-lock:
-	pip freeze --exclude-editable > requirements.lock
 
 simulate:
 	python -m lots_twin.pipeline.cli simulate
