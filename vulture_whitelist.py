@@ -19,3 +19,12 @@ cases.Case.description  # documentation field of a case file
 determinism.stable_hash
 learning.suggest_threshold
 runner.run_batch
+# ProductMetadata fields: read through dataclasses.asdict() in scripts/inspect_product.py, which vulture cannot see
+from lots_twin.pipeline.product import ProductMetadata  # noqa: E402
+
+ProductMetadata.product_uri
+ProductMetadata.processing_level
+ProductMetadata.boa_quantification_value
+ProductMetadata.epsg
+ProductMetadata.cloudy_pixel_pct
+ProductMetadata.saturated_pixel_pct
