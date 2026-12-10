@@ -28,3 +28,8 @@ ProductMetadata.boa_quantification_value
 ProductMetadata.epsg
 ProductMetadata.cloudy_pixel_pct
 ProductMetadata.saturated_pixel_pct
+# Territory reader: tested now, called by the scene-footprint step (PR2) next
+from lots_twin.pipeline import territory  # noqa: E402
+
+territory.read_municipality
+territory.Municipality.department
