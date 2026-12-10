@@ -6,6 +6,9 @@ Requires-Python: >=3.11
 Requires-Dist: pyyaml>=6
 Requires-Dist: pyarrow>=14
 Requires-Dist: duckdb>=1.0
+Provides-Extra: geo
+Requires-Dist: rasterio>=1.4; extra == "geo"
+Requires-Dist: numpy>=1.26; extra == "geo"
 Provides-Extra: dev
 Requires-Dist: pytest>=8; extra == "dev"
 Requires-Dist: pytest-cov>=5; extra == "dev"

@@ -44,3 +44,7 @@ from lots_twin.pipeline import footprint  # noqa: E402
 footprint.parse_footprint
 footprint.municipality_ring
 footprint.summary
+# Usable coverage from the SCL raster (C3): called by the calibration run, once real rasters are read
+from lots_twin.pipeline import usable_coverage  # noqa: E402
+
+usable_coverage.usable_coverage_in_city

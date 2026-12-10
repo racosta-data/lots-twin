@@ -149,10 +149,13 @@ class Fake(BaseHTTPRequestHandler):
             and "username=u%40x.org" in data
             and "password=p" in data
         )
+        refresh = "grant_type=refresh_token" in data and "refresh_token=r1" in data
         if self.path == "/empty-token":
             self._json({"nothing": 1})
+        elif refresh:
+            self._json({"access_token": "tok", "refresh_token": "r2", "expires_in": 600})
         elif client or login:
-            self._json({"access_token": "tok"})
+            self._json({"access_token": "tok", "refresh_token": "r1", "expires_in": 600})
         else:
             self._json({"error": "bad"}, 401)
 
@@ -306,3 +309,14 @@ def test_the_redirect_rules() -> None:
     assert not cdse._trusted("https://evil.example.com/x", "https://download.dataspace.copernicus.eu/y")
     assert not cdse._trusted("http://download.dataspace.copernicus.eu/x", "https://download.dataspace.copernicus.eu/y")
     assert not cdse._trusted("https://evildataspace.copernicus.eu.example.com/x", "https://a.dataspace.copernicus.eu/y")
+
+
+def test_a_login_session_renews_its_token_with_the_refresh_token(servers: tuple[str, str, Spy]) -> None:
+    main, _, _ = servers
+    session = cdse.LoginSession(token_url=f"{main}/token")
+    with pytest.raises(InfrastructureError, match="not logged in"):
+        session.token()
+    session.login("u@x.org", "p")
+    assert session.token() == "tok" and session.refresh == "r1"
+    session.expires_at = 0.0  # force the renewal
+    assert session.token() == "tok" and session.refresh == "r2"
