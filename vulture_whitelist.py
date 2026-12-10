@@ -33,3 +33,14 @@ from lots_twin.pipeline import territory  # noqa: E402
 
 territory.read_municipality
 territory.Municipality.department
+# Coverage check (B3 by geometry): used by the scene-footprint step next
+from lots_twin.pipeline import coverage  # noqa: E402
+
+coverage.check_coverage
+coverage.Coverage.covered
+# Footprint evaluation: run by scripts/footprint_coverage.py (the catalogue-wide check)
+from lots_twin.pipeline import footprint  # noqa: E402
+
+footprint.parse_footprint
+footprint.municipality_ring
+footprint.summary
