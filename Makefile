@@ -1,7 +1,7 @@
 .PHONY: install test check fmt simulate hooks
 
 install:
-	pip install -e ".[dev]"
+	pip install -e ".[dev,geo]"
 
 test:
 	pytest -q

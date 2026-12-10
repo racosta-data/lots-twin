@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -83,14 +84,17 @@ def env_file_is_private(path: str | Path) -> bool:
     return (Path(path).stat().st_mode & 0o077) == 0
 
 
-def _token_request(body: dict[str, str], token_url: str) -> str:
+def _token_json(body: dict[str, str], token_url: str) -> dict[str, Any]:
     request = urllib.request.Request(token_url, data=urllib.parse.urlencode(body).encode(), headers=FORM)  # noqa: S310
     with _open(request, 30) as response:
         data = json.loads(response.read())
-    token = data.get("access_token") if isinstance(data, dict) else None
-    if not isinstance(token, str) or not token:
+    if not isinstance(data, dict) or not isinstance(data.get("access_token"), str) or not data["access_token"]:
         raise InfrastructureError("token response has no access_token")
-    return token
+    return data
+
+
+def _token_request(body: dict[str, str], token_url: str) -> str:
+    return str(_token_json(body, token_url)["access_token"])
 
 
 def get_token(client_id: str, client_secret: str, token_url: str = TOKEN_URL) -> str:
@@ -102,6 +106,34 @@ def get_token_password(username: str, password: str, token_url: str = TOKEN_URL,
     """Token from the account login (public client). Used only if the client-credentials token cannot download."""
     body = {"grant_type": "password", "client_id": client_id, "username": username, "password": password}
     return _token_request(body, token_url)
+
+
+@dataclass
+class LoginSession:
+    """A login with the account (public client). The access token lasts minutes, so it is renewed with the refresh
+    token before it expires. The password is needed once, at login. Nothing is written to disk."""
+
+    token_url: str = TOKEN_URL
+    access: str = ""
+    refresh: str = ""
+    expires_at: float = 0.0
+
+    def _store(self, data: dict[str, Any]) -> None:
+        self.access = str(data["access_token"])
+        self.refresh = str(data.get("refresh_token") or self.refresh)
+        self.expires_at = time.time() + int(data.get("expires_in", 300))
+
+    def login(self, username: str, password: str) -> None:
+        body = {"grant_type": "password", "client_id": "cdse-public", "username": username, "password": password}
+        self._store(_token_json(body, self.token_url))
+
+    def token(self) -> str:
+        if not self.access:
+            raise InfrastructureError("not logged in")
+        if time.time() > self.expires_at - 60:
+            body = {"grant_type": "refresh_token", "client_id": "cdse-public", "refresh_token": self.refresh}
+            self._store(_token_json(body, self.token_url))
+        return self.access
 
 
 def strip_paste_markers(text: str) -> str:

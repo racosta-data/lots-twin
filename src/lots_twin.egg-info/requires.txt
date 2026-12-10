@@ -12,3 +12,7 @@ vulture>=2.11
 xenon>=0.9
 types-PyYAML
 pre-commit>=3.7
+
+[geo]
+rasterio>=1.4
+numpy>=1.26
