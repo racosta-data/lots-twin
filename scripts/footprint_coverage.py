@@ -59,8 +59,14 @@ def main() -> int:
     for r in rows:
         if r["status"] != "covered":
             print(f"  {r['status']:<14} {r['name']}")
-    report = {"municipality": CODE, "months": args.months, "min_pct": min_pct, "summary": counts,
-              "tiles": tiles, "rows": rows}
+    report = {
+        "municipality": CODE,
+        "months": args.months,
+        "min_pct": min_pct,
+        "summary": counts,
+        "tiles": tiles,
+        "rows": rows,
+    }
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"footprint-{date.today().isoformat()}.json"

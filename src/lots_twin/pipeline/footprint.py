@@ -19,19 +19,13 @@ POLYGON = re.compile(r"^\s*POLYGON\s*\(\((.*)\)\)\s*$", re.DOTALL | re.IGNORECAS
 def _position(pair: str) -> tuple[float, float]:
     parts = pair.split()
     if len(parts) != 2:
-        raise ContractError(
-            f"footprint position {pair.strip()!r} is not a longitude and a latitude"
-        )
+        raise ContractError(f"footprint position {pair.strip()!r} is not a longitude and a latitude")
     try:
         lon, lat = float(parts[0]), float(parts[1])
     except ValueError as exc:
-        raise ContractError(
-            f"footprint position {pair.strip()!r} is not numeric"
-        ) from exc
+        raise ContractError(f"footprint position {pair.strip()!r} is not numeric") from exc
     if not (-180 <= lon <= 180 and -90 <= lat <= 90):
-        raise ContractError(
-            f"footprint position ({lon}, {lat}) is not a valid longitude and latitude"
-        )
+        raise ContractError(f"footprint position ({lon}, {lat}) is not a valid longitude and latitude")
     return (lon, lat)
 
 
@@ -56,9 +50,7 @@ def parse_footprint(text: str) -> Ring:
 def municipality_ring(m: Municipality) -> Ring:
     """The outer ring of a municipality that has one polygon and no holes. Anything else is refused."""
     if len(m.polygons) != 1 or len(m.polygons[0]) != 1:
-        raise ContractError(
-            "the municipality must be one polygon without holes for this check"
-        )
+        raise ContractError("the municipality must be one polygon without holes for this check")
     return m.polygons[0][0]
 
 
