@@ -1,0 +1,7 @@
+# Territories and the B3 threshold per municipality (decision 0007). Values are approved by the maintainer.
+# Barranquilla keeps 100% (exact geometric check). Every other municipality: 95% to 100%, set per department as
+# the expansion goes. A value below 95% is refused by the loader.
+b3:
+  default_min_area_pct: 95
+  overrides:
+    "08001": 100
