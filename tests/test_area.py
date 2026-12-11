@@ -57,15 +57,18 @@ def test_barranquilla_is_100_and_the_rest_defaults_to_95(tmp_path: Path) -> None
     assert min_pct_for("05001", path) == 95.0
 
 
-@pytest.mark.parametrize("text", [
-    "b3:\n  default_min_area_pct: 90\n",
-    'b3:\n  default_min_area_pct: 95\n  overrides:\n    "05001": 80\n',
-    "b3:\n  default_min_area_pct: 101\n",
-    'b3:\n  default_min_area_pct: "95"\n',
-    'b3:\n  default_min_area_pct: 95\n  overrides:\n    "5001": 96\n',
-    'b3:\n  default_min_area_pct: 95\n  overrides: [1, 2]\n',
-    "other: 1\n",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "b3:\n  default_min_area_pct: 90\n",
+        'b3:\n  default_min_area_pct: 95\n  overrides:\n    "05001": 80\n',
+        "b3:\n  default_min_area_pct: 101\n",
+        'b3:\n  default_min_area_pct: "95"\n',
+        'b3:\n  default_min_area_pct: 95\n  overrides:\n    "5001": 96\n',
+        "b3:\n  default_min_area_pct: 95\n  overrides: [1, 2]\n",
+        "other: 1\n",
+    ],
+)
 def test_out_of_range_or_malformed_thresholds_are_refused(tmp_path: Path, text: str) -> None:
     with pytest.raises(ContractError):
         load_b3(write_config(tmp_path, text))
