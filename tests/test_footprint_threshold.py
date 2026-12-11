@@ -6,8 +6,8 @@ from rasterio.crs import CRS
 from rasterio.warp import transform_geom
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from lots_twin.pipeline.area import COLOMBIA_CRS  # noqa: E402
 import lots_twin.pipeline.footprint as fp
+from lots_twin.pipeline.area import COLOMBIA_CRS  # noqa: E402
 from lots_twin.pipeline.footprint import evaluate_scenes, summary  # noqa: E402
 from lots_twin.pipeline.territory import Municipality  # noqa: E402
 
