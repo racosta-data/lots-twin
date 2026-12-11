@@ -48,3 +48,9 @@ footprint.summary
 from lots_twin.pipeline import usable_coverage  # noqa: E402
 
 usable_coverage.usable_coverage_in_city
+
+# B3 area threshold (decision 0007): used by the footprint evaluation in the next step
+from lots_twin.pipeline import area, thresholds  # noqa: E402
+
+area.area_coverage_pct
+thresholds.min_pct_for
