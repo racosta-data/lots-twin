@@ -7,6 +7,7 @@ from rasterio.warp import transform_geom
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from lots_twin.pipeline.area import COLOMBIA_CRS  # noqa: E402
+import lots_twin.pipeline.footprint as fp
 from lots_twin.pipeline.footprint import evaluate_scenes, summary  # noqa: E402
 from lots_twin.pipeline.territory import Municipality  # noqa: E402
 
@@ -74,9 +75,7 @@ def test_the_default_is_the_exact_check() -> None:
 
 
 def test_exactly_the_threshold_passes(monkeypatch) -> None:
-    # The boundary itself: a measured 95.0 at a 95% threshold is covered. Fixed measure, so it does not depend on the grid.
-    import lots_twin.pipeline.footprint as fp
-
+    # The boundary: a measured 95.0 at a 95% threshold is covered. A fixed measure, independent of the grid.
     monkeypatch.setattr(fp, "area_coverage_pct", lambda city, scene, grid_m: 95.0)
     scene = lonlat_box(990000, 990000, 1020000, 1020000)
     assert evaluate_scenes([product("S", scene)], CITY, min_pct=95.0)[0]["status"] == "covered"
