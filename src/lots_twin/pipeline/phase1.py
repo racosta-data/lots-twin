@@ -7,7 +7,7 @@ evidence for the decision on classes 2 and 7 (see decision 0008 and the class re
 
 from collections import Counter
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,7 @@ import rasterio
 from rasterio.features import geometry_mask
 from rasterio.warp import transform_geom
 
+from ..domain.errors import ContractError
 from ..domain.models import Context, VectorFacts
 from .coverage import Ring
 from .product import ProductMetadata, facts_for_context
@@ -84,3 +85,16 @@ def build_vector(props: dict[str, Any], geometry_valid: bool, today: date) -> Ve
         code_in_catalog=props.get("mpio_cdpmp") == "08001",
         version_effective=effective,
     )
+
+
+def resolve_window(stored: dict[str, str] | None, today: date, months: int = 12) -> dict[str, str]:
+    """The search window of a run. Fixed the first time and reused afterwards, so a rerun sees the same scenes."""
+    if stored is None:
+        start = today - timedelta(days=30 * months)
+        return {"start": start.isoformat(), "end": today.isoformat()}
+    if set(stored) != {"start", "end"}:
+        raise ContractError("the stored window must have exactly start and end")
+    start, end = date.fromisoformat(stored["start"]), date.fromisoformat(stored["end"])
+    if start >= end:
+        raise ContractError("the stored window must start before it ends")
+    return {"start": start.isoformat(), "end": end.isoformat()}
