@@ -4,8 +4,9 @@ Usage (repo root, venv active): python scripts/phase1_maze.py
 Asks for the Copernicus login once (hidden password). Downloads one product at a time, checks its MD5, measures its
 facts, deletes the zip, and records the result. Resumable: scenes already recorded are not read again.
 
-Writes: data/phase1/facts.json (one record per scene, including the SCL class histogram used for the class review)
-and one write-once Parquet run file under data/runs/.
+Writes: data/phase1/facts.json (measurements only: one record per scene, with the SCL class histogram used for the
+class review) and one write-once Parquet run file under data/runs/ (the maze rows of this run).
+It never writes a zone: zones come only from scripts/recalc_zones.py (decision 0010).
 """
 
 import getpass
@@ -130,6 +131,11 @@ def record_scene(
         clean_work(zip_path)
 
 
+def facts_record(rec: dict[str, Any]) -> dict[str, Any]:
+    """The measurement part of a scene record. Zone and code are not stored: they are derived by recalc_zones.py."""
+    return {k: v for k, v in rec.items() if k not in ("ctx", "vector", "zone", "code")}
+
+
 def main() -> int:
     city = read_municipality(LAYER, "08001")
     props = next(
@@ -153,28 +159,40 @@ def main() -> int:
     catalog = load_catalog(RULES)
     run_id, commit = str(uuid.uuid4()), "phase1"
     evals: list[dict[str, str | None]] = []
+    run_zones: dict[str, str] = {}
     for p in pending:
         item = {"name": p["Name"], "id": p["Id"], "product": p}
         row = next(r for r in rows if r["name"] == p["Name"])
         footprint_ok = row["status"] == "covered"
         rec = record_scene(item, municipality_ring(city), props, session, row.get("area_pct", 100.0), footprint_ok)
+        run_zone = None
         if rec["status"] == "ok":
-            scene_rows, zone, code = evaluate_scene(
+            scene_rows, zone, _code = evaluate_scene(
                 p["Name"], "08001", rec.pop("ctx"), rec.pop("vector"), catalog, run_id, commit
             )
             evals.extend(scene_rows)
-            rec.update(zone=zone.value, code=code)
-        done[p["Name"]] = {k: v for k, v in rec.items() if k not in ("ctx", "vector")}
+            run_zone = zone.value
+            run_zones[p["Name"]] = run_zone
+        done[p["Name"]] = facts_record(rec)
         FACTS.parent.mkdir(parents=True, exist_ok=True)
         FACTS.write_text(json.dumps(done, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(f"{rec['status']:<6} {p['Name']}  {rec.get('zone', rec.get('error', ''))}")
+        print(f"{rec['status']:<6} {p['Name']}  {run_zone or rec.get('error', '')}")
     if evals:
         out = write_evaluations(evals, ROOT / "data/runs" / f"phase1-{datetime.now(UTC):%Y%m%d%H%M%S}.parquet")
         print("evaluations written to", out)
-    zones: dict[str, int] = {}
-    for r in done.values():
-        zones[r.get("zone", r["status"])] = zones.get(r.get("zone", r["status"]), 0) + 1
-    print(json.dumps({"scenes": len(done), "zones": zones}, indent=2))
+    counts: dict[str, int] = {}
+    for zone_name in run_zones.values():
+        counts[zone_name] = counts.get(zone_name, 0) + 1
+    print(
+        json.dumps(
+            {
+                "measured_scenes": len(done),
+                "zones_of_this_run": counts,
+                "note": "zones are produced by scripts/recalc_zones.py",
+            },
+            indent=2,
+        )
+    )
     return 0
 
 
