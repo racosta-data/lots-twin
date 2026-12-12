@@ -94,3 +94,10 @@ def test_a_pixel_is_counted_only_when_its_centre_is_inside_the_city(tmp_path: Pa
     scl = make_scl(tmp_path / "scl.tif", left_class=4, right_class=9)
     box = lonlat_box(500015, 1199801, 500199, 1199999)
     assert usable_coverage_in_city(scl, box) == 44.44
+
+
+def test_dark_area_and_unclassified_are_not_observed() -> None:
+    # Decision 0009: conservative. A dark or undecided pixel is never shown as observed.
+    assert usable_coverage([2]) == 0.0
+    assert usable_coverage([7]) == 0.0
+    assert usable_coverage([4, 7]) == 50.0
