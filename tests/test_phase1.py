@@ -2,14 +2,16 @@ from datetime import date
 from pathlib import Path
 
 import numpy as np
+import pytest
 import rasterio
 from rasterio.crs import CRS
 from rasterio.transform import from_origin
 from rasterio.warp import transform_geom
 
+from lots_twin.domain.errors import ContractError
 from lots_twin.domain.models import Context
 from lots_twin.pipeline.catalog import load_catalog
-from lots_twin.pipeline.phase1 import band_max, build_context, build_vector, scl_histogram
+from lots_twin.pipeline.phase1 import band_max, build_context, build_vector, resolve_window, scl_histogram
 from lots_twin.pipeline.product import ProductMetadata
 from lots_twin.pipeline.runner import evaluate_scene
 
@@ -151,3 +153,21 @@ def test_band_max_of_empty_bands_is_unknown_not_zero(tmp_path: Path) -> None:
     ) as dst:
         dst.write(np.zeros((2, 2), dtype="uint16"), 1)
     assert band_max([path]) is None
+
+
+def test_a_first_run_takes_twelve_months_ending_today() -> None:
+    assert resolve_window(None, date(2026, 12, 12)) == {"start": "2025-12-17", "end": "2026-12-12"}
+
+
+def test_a_stored_window_is_reused_whatever_the_day_is() -> None:
+    stored = {"start": "2025-12-17", "end": "2026-12-12"}
+    assert resolve_window(stored, date(2027, 3, 1)) == stored
+
+
+def test_a_malformed_stored_window_is_refused() -> None:
+    with pytest.raises(ContractError):
+        resolve_window({"start": "2026-01-01"}, date(2026, 12, 12))
+    with pytest.raises(ContractError):
+        resolve_window({"start": "2026-12-01", "end": "2026-01-01"}, date(2026, 12, 12))
+    with pytest.raises(ValueError):
+        resolve_window({"start": "no-es-fecha", "end": "2026-12-12"}, date(2026, 12, 12))

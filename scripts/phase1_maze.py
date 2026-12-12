@@ -15,7 +15,7 @@ import re
 import sys
 import uuid
 import zipfile
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +27,7 @@ from lots_twin.pipeline import cdse  # noqa: E402
 from lots_twin.pipeline.catalog import load_catalog  # noqa: E402
 from lots_twin.pipeline.coverage import Ring  # noqa: E402
 from lots_twin.pipeline.footprint import evaluate_scenes, municipality_ring  # noqa: E402
-from lots_twin.pipeline.phase1 import band_max, build_context, build_vector, scl_histogram  # noqa: E402
+from lots_twin.pipeline.phase1 import band_max, build_context, build_vector, resolve_window, scl_histogram  # noqa: E402
 from lots_twin.pipeline.product import read_product  # noqa: E402
 from lots_twin.pipeline.runner import evaluate_scene  # noqa: E402
 from lots_twin.pipeline.storage import write_evaluations  # noqa: E402
@@ -39,15 +39,24 @@ LAYER = ROOT / "data/territories/MGN_ADM_MPIO_GRAFICO.geojson"
 CONFIG = ROOT / "config/territories.yaml"
 RULES = ROOT / "config/rules/v1.yaml"
 FACTS = ROOT / "data/phase1/facts.json"
+WINDOW = ROOT / "data/phase1/window.json"
 SCRATCH = ROOT / "data/raw/phase1"
 BANDS = re.compile(r"IMG_DATA/R10m/.*_(B02|B03|B04|B08)_10m\.jp2$")
 SCL = re.compile(r"IMG_DATA/R20m/.*_SCL_20m\.jp2$")
 
 
-def search(months: int) -> list[dict[str, Any]]:
-    end = date.today()
-    start = end - timedelta(days=30 * months)
-    url = cdse.build_search_url(cdse.BARRANQUILLA_BBOX, start.isoformat(), end.isoformat(), 100)
+def load_window(today: date) -> dict[str, str]:
+    """The window of this project's runs: fixed in window.json the first time, reused afterwards."""
+    stored = json.loads(WINDOW.read_text(encoding="utf-8")) if WINDOW.exists() else None
+    window = resolve_window(stored, today)
+    if stored is None:
+        WINDOW.parent.mkdir(parents=True, exist_ok=True)
+        WINDOW.write_text(json.dumps(window, indent=2), encoding="utf-8")
+    return window
+
+
+def search(window: dict[str, str]) -> list[dict[str, Any]]:
+    url = cdse.build_search_url(cdse.BARRANQUILLA_BBOX, window["start"], window["end"], 100)
     products, _ = cdse.search_all(url, None)
     return products
 
@@ -129,7 +138,9 @@ def main() -> int:
         if f["properties"]["mpio_cdpmp"] == "08001"
     )
     min_pct = min_pct_for("08001", CONFIG)
-    products = search(12)
+    window = load_window(date.today())
+    print(f"window {window['start']} to {window['end']} (fixed in {WINDOW.name})")
+    products = search(window)
     rows = evaluate_scenes(products, city, min_pct=min_pct)
     covered = [r["name"] for r in rows if r["status"] == "covered"]
     targets = [p for p in products if p.get("Name") in covered and p.get("Id")]
