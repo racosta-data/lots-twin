@@ -1,0 +1,171 @@
+"""Phase 1: run the maze on every covering scene of Barranquilla, from the real products.
+
+Usage (repo root, venv active): python scripts/phase1_maze.py
+Asks for the Copernicus login once (hidden password). Downloads one product at a time, checks its MD5, measures its
+facts, deletes the zip, and records the result. Resumable: scenes already recorded are not read again.
+
+Writes: data/phase1/facts.json (one record per scene, including the SCL class histogram used for the class review)
+and one write-once Parquet run file under data/runs/.
+"""
+
+import getpass
+import json
+import os
+import re
+import sys
+import uuid
+import zipfile
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import rasterio
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from lots_twin.pipeline import cdse  # noqa: E402
+from lots_twin.pipeline.catalog import load_catalog  # noqa: E402
+from lots_twin.pipeline.coverage import Ring  # noqa: E402
+from lots_twin.pipeline.footprint import evaluate_scenes, municipality_ring  # noqa: E402
+from lots_twin.pipeline.phase1 import band_max, build_context, build_vector, scl_histogram  # noqa: E402
+from lots_twin.pipeline.product import read_product  # noqa: E402
+from lots_twin.pipeline.runner import evaluate_scene  # noqa: E402
+from lots_twin.pipeline.storage import write_evaluations  # noqa: E402
+from lots_twin.pipeline.territory import read_municipality  # noqa: E402
+from lots_twin.pipeline.thresholds import min_pct_for  # noqa: E402
+from lots_twin.pipeline.usable_coverage import usable_coverage  # noqa: E402
+
+LAYER = ROOT / "data/territories/MGN_ADM_MPIO_GRAFICO.geojson"
+CONFIG = ROOT / "config/territories.yaml"
+RULES = ROOT / "config/rules/v1.yaml"
+FACTS = ROOT / "data/phase1/facts.json"
+SCRATCH = ROOT / "data/raw/phase1"
+BANDS = re.compile(r"IMG_DATA/R10m/.*_(B02|B03|B04|B08)_10m\.jp2$")
+SCL = re.compile(r"IMG_DATA/R20m/.*_SCL_20m\.jp2$")
+
+
+def search(months: int) -> list[dict[str, Any]]:
+    end = date.today()
+    start = end - timedelta(days=30 * months)
+    url = cdse.build_search_url(cdse.BARRANQUILLA_BBOX, start.isoformat(), end.isoformat(), 100)
+    products, _ = cdse.search_all(url, None)
+    return products
+
+
+def measure(zip_path: Path, city: Ring) -> dict[str, Any]:
+    """Facts of one downloaded product: metadata, SCL histogram inside the city, largest DN, and the raster CRS."""
+    meta = read_product(zip_path)
+    work = zip_path.with_suffix(".d")
+    work.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as archive:
+        names = archive.namelist()
+        bands: list[Path] = []
+        for name in (n for n in names if BANDS.search(n)):
+            target = work / Path(name).name
+            target.write_bytes(archive.read(name))
+            bands.append(target)
+        scl_name = next(n for n in names if SCL.search(n))
+        scl_path = work / Path(scl_name).name
+        scl_path.write_bytes(archive.read(scl_name))
+    with rasterio.open(scl_path) as src:
+        crs_file = src.crs.to_epsg()
+    return {"meta": meta, "histogram": scl_histogram(scl_path, city), "max_dn": band_max(bands), "crs_file": crs_file}
+
+
+def clean_work(zip_path: Path) -> None:
+    zip_path.unlink(missing_ok=True)
+    work = zip_path.with_suffix(".d")
+    if work.exists():
+        for leftover in work.glob("*"):
+            leftover.unlink(missing_ok=True)
+        work.rmdir()
+
+
+def record_scene(
+    item: dict[str, Any],
+    city_ring: Ring,
+    props: dict[str, Any],
+    session: cdse.LoginSession,
+    covered_pct: float | None,
+    footprint_ok: bool,
+) -> dict[str, Any]:
+    zip_path = SCRATCH / f"{item['name']}.zip"
+    try:
+        got = cdse.download_with_md5(item["id"], session.token(), zip_path)
+        published = cdse.md5_from_product(item["product"])
+        facts = measure(zip_path, city_ring)
+        usable = usable_coverage(c for c, n in facts["histogram"].items() for _ in range(n))
+        ctx = build_context(
+            facts["meta"],
+            hashes=(published, got["md5"]),
+            crs_file=facts["crs_file"],
+            footprint_valid=footprint_ok,
+            bbox_matches_raster=footprint_ok,
+            covered_pct=covered_pct,
+            max_dn=facts["max_dn"],
+            usable_coverage_pct=usable,
+        )
+        vector = build_vector(props, True, date.today())
+        return {
+            "status": "ok",
+            "ctx": ctx,
+            "vector": vector,
+            "histogram": facts["histogram"],
+            "usable_coverage_pct": usable,
+            "max_dn": facts["max_dn"],
+            "md5_match": got["md5"] == published,
+        }
+    except Exception as exc:  # noqa: BLE001  # one scene must not stop the run; the reason is kept
+        return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+    finally:
+        clean_work(zip_path)
+
+
+def main() -> int:
+    city = read_municipality(LAYER, "08001")
+    props = next(
+        f["properties"]
+        for f in json.loads(LAYER.read_text(encoding="utf-8"))["features"]
+        if f["properties"]["mpio_cdpmp"] == "08001"
+    )
+    min_pct = min_pct_for("08001", CONFIG)
+    products = search(12)
+    rows = evaluate_scenes(products, city, min_pct=min_pct)
+    covered = [r["name"] for r in rows if r["status"] == "covered"]
+    targets = [p for p in products if p.get("Name") in covered and p.get("Id")]
+    done: dict[str, Any] = json.loads(FACTS.read_text(encoding="utf-8")) if FACTS.exists() else {}
+    pending = [p for p in targets if p["Name"] not in done]
+    print(f"{len(targets)} covering scenes, {len(pending)} to measure, threshold {min_pct}%")
+    user = os.environ.get("CDSE_USERNAME") or input("Correo de Copernicus: ")
+    session = cdse.LoginSession()
+    session.login(user, cdse.strip_paste_markers(getpass.getpass("Contrasena (oculta): ")))
+    catalog = load_catalog(RULES)
+    run_id, commit = str(uuid.uuid4()), "phase1"
+    evals: list[dict[str, str | None]] = []
+    for p in pending:
+        item = {"name": p["Name"], "id": p["Id"], "product": p}
+        row = next(r for r in rows if r["name"] == p["Name"])
+        footprint_ok = row["status"] == "covered"
+        rec = record_scene(item, municipality_ring(city), props, session, row.get("area_pct", 100.0), footprint_ok)
+        if rec["status"] == "ok":
+            scene_rows, zone, code = evaluate_scene(
+                p["Name"], "08001", rec.pop("ctx"), rec.pop("vector"), catalog, run_id, commit
+            )
+            evals.extend(scene_rows)
+            rec.update(zone=zone.value, code=code)
+        done[p["Name"]] = {k: v for k, v in rec.items() if k not in ("ctx", "vector")}
+        FACTS.parent.mkdir(parents=True, exist_ok=True)
+        FACTS.write_text(json.dumps(done, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"{rec['status']:<6} {p['Name']}  {rec.get('zone', rec.get('error', ''))}")
+    if evals:
+        out = write_evaluations(evals, ROOT / "data/runs" / f"phase1-{datetime.now(UTC):%Y%m%d%H%M%S}.parquet")
+        print("evaluations written to", out)
+    zones: dict[str, int] = {}
+    for r in done.values():
+        zones[r.get("zone", r["status"])] = zones.get(r.get("zone", r["status"]), 0) + 1
+    print(json.dumps({"scenes": len(done), "zones": zones}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
