@@ -1,9 +1,10 @@
 """Usable coverage (C3): the share of observed pixels inside the municipality, from the SCL cloud mask.
 
-Classes follow the Sentinel-2 SCL product. The contract (section 4) defines an observed pixel as: not NoData, not
-saturated or defective, not medium or high cloud, not cloud shadow, not cirrus. Water, vegetation, bare soil and urban
-areas are observed. Dark area pixels (class 2) and unclassified pixels (class 7) are not excluded by that definition,
-so they count as observed; that reading is recorded in the decision record, not decided here.
+Classes follow the Sentinel-2 SCL product. An observed pixel is one of: vegetation (4), bare soil (5), water (6), snow
+or ice (11). Everything else is not observed: NoData, saturated or defective, cloud shadow, medium and high cloud, thin
+cirrus, dark area pixels (2) and unclassified pixels (7). Classes 2 and 7 are excluded on purpose (decision 0009):
+the criterion is conservative, and they weigh little in the city (dark area never above 0.37% in any scene, unclassified
+at most 8% in three scenes), so a dark or undecided pixel is never shown as observed.
 
 The SCL values are read with rasterio, which is an optional dependency (extra "geo"). The classification itself has
 no dependency and is what the maze relies on.
@@ -20,8 +21,8 @@ from rasterio.warp import transform_geom
 from ..domain.errors import ContractError
 
 NODATA, SATURATED, SHADOW, MEDIUM_CLOUD, HIGH_CLOUD, CIRRUS = 0, 1, 3, 8, 9, 10
-OBSERVED = frozenset({2, 4, 5, 6, 7, 11})
-NOT_OBSERVED = frozenset({NODATA, SATURATED, SHADOW, MEDIUM_CLOUD, HIGH_CLOUD, CIRRUS})
+OBSERVED = frozenset({4, 5, 6, 11})
+NOT_OBSERVED = frozenset({NODATA, SATURATED, SHADOW, MEDIUM_CLOUD, HIGH_CLOUD, CIRRUS, 2, 7})
 VALID_CLASSES = OBSERVED | NOT_OBSERVED
 
 
