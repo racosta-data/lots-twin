@@ -27,13 +27,19 @@ def calibrated() -> dict:
     return d
 
 
-def test_the_real_catalog_refuses_to_run_while_c3_is_pending() -> None:
+def test_the_real_catalog_loads_with_c3_approved() -> None:
+    assert load_catalog(ROOT / "config/rules/v1.yaml").version == 2
+
+
+def test_a_catalog_with_c3_still_pending_refuses_to_run(tmp_path: Path) -> None:
+    d = doc()
+    d["scene_maze"]["C3"].update(status="pending_calibration", params={"min_usable_coverage_pct": None})
     with pytest.raises(ContractError, match="pending"):
-        load_catalog(ROOT / "config/rules/v1.yaml")
+        load_catalog(write(tmp_path, d))
 
 
 def test_a_fully_calibrated_catalog_loads(tmp_path: Path) -> None:
-    assert load_catalog(write(tmp_path, calibrated())).version == 1
+    assert load_catalog(write(tmp_path, calibrated())).version == 2
 
 
 def test_a_catalog_without_an_effective_date_is_refused(tmp_path: Path) -> None:

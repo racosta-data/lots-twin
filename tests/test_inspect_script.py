@@ -61,7 +61,7 @@ def test_a_real_shaped_product_passes_a_and_stops_at_b1_as_unknown(
         assert line in out
     assert "zone: unknown   code: DQ-506" in out
     assert "41.444355% of this tile has no data" in out
-    assert "placeholder" in out
+    assert "decision 0008" in out
 
 
 def test_without_a_matching_download_report_the_hash_stays_unknown(
