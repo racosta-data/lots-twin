@@ -6,7 +6,7 @@ Usage (from the repo root, with the venv active):
 
 It reads only the two metadata files and the file names inside the zip. The facts the product cannot give by
 itself (CRS cross-check, footprint, territory coverage, usable coverage) stay absent, so the maze reports
-UNKNOWN there: nothing is assumed. The C3 threshold used is the simulation placeholder (80), not a real value.
+UNKNOWN there: nothing is assumed. The C3 threshold is the approved value (decision 0008).
 """
 
 import argparse
@@ -23,8 +23,6 @@ from lots_twin.domain.models import Context  # noqa: E402
 from lots_twin.domain.routing import route_zone  # noqa: E402
 from lots_twin.pipeline.catalog import load_catalog  # noqa: E402
 from lots_twin.pipeline.product import facts_for_context, read_product  # noqa: E402
-
-PLACEHOLDER = {"C3": {"min_usable_coverage_pct": 80}}
 
 
 def latest(pattern: str) -> Path | None:
@@ -57,10 +55,10 @@ def main() -> int:
         print(f"\nNOTE: {meta.nodata_pixel_pct}% of this tile has no data: it is only partly covered.")
         print("Whether the territory is inside the covered part needs the footprint (probe PR2).")
     facts = {"scene_in_registry": False, "file_opens": True, **download_facts(zip_path), **facts_for_context(meta)}
-    catalog = load_catalog(ROOT / "config/rules/v1.yaml", overrides=PLACEHOLDER, allow_pending=True)
+    catalog = load_catalog(ROOT / "config/rules/v1.yaml")
     outcomes = catalog.maze.evaluate(Context(**facts))
     print("\nvector track: not evaluated (there is no territory layer yet)")
-    print("C3 threshold: simulation placeholder (80), not a calibrated value\n")
+    print("C3 threshold: approved value (decision 0008)\n")
     for o in outcomes:
         sub = f" / {o.result.subreason.value}" if o.result.subreason else ""
         code = f"  {o.result.code.value}" if o.result.code else ""

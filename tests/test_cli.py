@@ -11,7 +11,7 @@ def test_simulate_matches_all_20_cases(capsys: pytest.CaptureFixture[str]) -> No
     assert main(["simulate", "--root", str(ROOT)]) == 0
     out = capsys.readouterr().out
     assert "20 match, 0 differ" in out
-    assert "placeholder" in out
+    assert "decision 0008" in out
 
 
 def test_simulate_fails_loudly_when_a_case_differs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
