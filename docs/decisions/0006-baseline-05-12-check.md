@@ -27,6 +27,19 @@ supported list (S2) and rule C2 are still right for it?
 3. The check that closes this question with evidence is one downloaded 05.12 product: its MTD_MSIL2A.xml must show
    BOA_ADD_OFFSET -1000 in every band. This is recorded as pending, to be done with the calibration run.
 
-## Not verified
+## Verified
 
-- The 05.12 offset value in a real product (pending the first 05.12 scene read).
+On 12 Dec 2026, `scripts/verify_baseline.py` read one real product of baseline 05.12:
+
+- Product: `S2A_MSIL2A_20260919T153641_N0512_R068_T18PWT_20260919T232952.SAFE`
+- Baseline in the metadata: 05.12
+- Bands with BOA_ADD_OFFSET: 13, every one equal to -1000
+- MD5 of the downloaded zip equal to the published one
+- Verdict: passed. The raw verdict is kept under `data/probes/` and is not versioned.
+
+The supported list is unchanged: 05.12 stays. Rule C2 keeps checking the offset of every scene.
+
+## Still open
+
+- Re-run the check when a new processing baseline appears in the catalogue. A new baseline is not supported until
+  it passes this check.
