@@ -54,3 +54,13 @@ from lots_twin.pipeline import area, thresholds  # noqa: E402
 
 area.area_coverage_pct
 thresholds.min_pct_for
+# Per-pixel observations (decision 0011): used by the pixel pass script on the maintainer's machine
+from lots_twin.pipeline import pixels  # noqa: E402
+
+pixels.save_checkpoint
+pixels.load_checkpoint
+pixels.write_counts
+pixels.observed_mask
+pixels.ObservationCounter.add
+pixels.ObservationCounter.at_least
+pixels.exactly_one
