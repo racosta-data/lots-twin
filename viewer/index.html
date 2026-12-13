@@ -32,20 +32,19 @@
   map.addControl(new maplibregl.NavigationControl(), "top-right");
 
   // Both files sit next to this page; serve the folder (python -m http.server) because browsers block file:// fetches.
-  Promise.all([
-    fetch("publication.geojson").then(r => r.json()),
-    fetch("manifest.json").then(r => r.json()),
-  ]).then(([geo, manifest]) => {
-    map.on("load", () => {
-      map.addSource("observed", { type: "geojson", data: geo });
-      map.addLayer({ id: "observed", type: "fill", source: "observed",
-                     paint: { "fill-color": "#2f855a", "fill-opacity": 0.85 } });
-      const bounds = new maplibregl.LngLatBounds();
-      for (const f of geo.features) {
-        for (const ring of f.geometry.coordinates) for (const c of ring) bounds.extend(c);
-      }
-      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 30 });
-    });
+  // Wait for the map to be ready AND the data to be loaded: data that arrives after the map's load event
+  // would otherwise never be added. Serve this folder (python -m http.server): browsers block file:// fetches.
+  const mapReady = new Promise(resolve => map.on("load", resolve));
+  const getJson = url => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
+  Promise.all([getJson("publication.geojson"), getJson("manifest.json"), mapReady]).then(([geo, manifest]) => {
+    map.addSource("observed", { type: "geojson", data: geo });
+    map.addLayer({ id: "observed", type: "fill", source: "observed",
+                   paint: { "fill-color": "#2f855a", "fill-opacity": 0.85 } });
+    const bounds = new maplibregl.LngLatBounds();
+    for (const f of geo.features) {
+      for (const ring of f.geometry.coordinates) for (const c of ring) bounds.extend(c);
+    }
+    if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 30 });
     document.getElementById("info").textContent =
       `Escenas validadas: ${manifest.validated_scenes} · umbral: ${manifest.minimum_observations} · ` +
       `píxeles sin observación: ${manifest.unobserved_pixels}`;
