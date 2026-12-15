@@ -5,6 +5,7 @@ its OSM tags as properties. The rules here are pure and tested offline.
 """
 
 import json
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -64,3 +65,14 @@ def measure_lines(lines: Iterable[str], payload_bytes: int) -> dict[str, Any]:
     """
     features = (json.loads(line.strip().lstrip("\x1e")) for line in lines if line.strip().lstrip("\x1e"))
     return measure_export({"features": features}, payload_bytes)
+
+
+def parse_ways(fileinfo_text: str) -> int:
+    """The number of OSM ways in the output of `osmium fileinfo -e`. Ways are the buildings: one way is one building.
+
+    Raises if the line is missing, so a changed tool output is never read as zero buildings.
+    """
+    match = re.search(r"Number of ways:\s*(\d+)", fileinfo_text)
+    if match is None:
+        raise ValueError("osmium fileinfo output has no 'Number of ways' line")
+    return int(match.group(1))

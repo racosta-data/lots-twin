@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from lots_twin.pipeline.footprint import municipality_ring  # noqa: E402
-from lots_twin.pipeline.osm_local import measure_lines  # noqa: E402
+from lots_twin.pipeline.osm_local import measure_lines, parse_ways  # noqa: E402
 from lots_twin.pipeline.territory import read_municipality  # noqa: E402
 
 LAYER = ROOT / "data/territories/MGN_ADM_MPIO_GRAFICO.geojson"
@@ -60,8 +60,17 @@ def main() -> int:
     run(["osmium", "tags-filter", str(CLIPPED), "w/building", "-o", str(BUILDINGS), "--overwrite"])
     run(["osmium", "export", str(BUILDINGS), "-f", "geojsonseq", "-o", str(EXPORT), "--overwrite"])
     size = EXPORT.stat().st_size
+    osmium_path = shutil.which("osmium")
+    if osmium_path is None:
+        raise SystemExit("osmium is not installed")
+    info = subprocess.run(  # noqa: S603  # nosec B603: fixed arguments, no shell
+        [osmium_path, "fileinfo", "-e", str(BUILDINGS)], check=True, capture_output=True, text=True
+    )
+    ways = parse_ways(info.stdout)
     with EXPORT.open(encoding="utf-8") as fh:
         report = measure_lines(fh, payload_bytes=size)
+    report["building_ways"] = ways
+    report["export_features"] = report.pop("buildings")
     report["attribution"] = "© OpenStreetMap contributors, ODbL"
     REPORT.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(report, indent=2, ensure_ascii=False))
