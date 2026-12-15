@@ -1,0 +1,55 @@
+"""Measure buildings from a local OpenStreetMap export (decision 0013).
+
+Input: a GeoJSON exported with `osmium export` from buildings already clipped to the municipality. Each feature carries
+its OSM tags as properties. The rules here are pure and tested offline.
+"""
+
+from typing import Any
+
+# Above this share of buildings with a real height or level count, the 3D layer uses real heights (decision 0013).
+REAL_HEIGHT_THRESHOLD = 0.8
+
+
+def _vertices(geometry: dict[str, Any]) -> int:
+    kind = geometry.get("type")
+    coords = geometry.get("coordinates") or []
+    if kind == "Polygon":
+        return sum(len(ring) for ring in coords)
+    if kind == "MultiPolygon":
+        return sum(len(ring) for poly in coords for ring in poly)
+    return 0
+
+
+def measure_export(collection: dict[str, Any], payload_bytes: int) -> dict[str, Any]:
+    """Counts, real-height coverage and geometry weight of a clipped building export."""
+    buildings = 0
+    with_height = 0
+    with_levels = 0
+    with_either = 0
+    polygons = 0
+    vertices = 0
+    for feature in collection.get("features", []):
+        props = feature.get("properties") or {}
+        if "building" not in props:
+            continue
+        buildings += 1
+        has_h = "height" in props
+        has_l = "building:levels" in props
+        with_height += has_h
+        with_levels += has_l
+        with_either += has_h or has_l
+        geom = feature.get("geometry") or {}
+        polygons += 1 if geom.get("type") in ("Polygon", "MultiPolygon") else 0
+        vertices += _vertices(geom)
+    share = with_either / buildings if buildings else 0.0
+    return {
+        "buildings": buildings,
+        "with_height": with_height,
+        "with_levels": with_levels,
+        "with_height_or_levels": with_either,
+        "share_with_real_height": round(share, 4),
+        "use_real_heights": share >= REAL_HEIGHT_THRESHOLD,
+        "polygons": polygons,
+        "vertices": vertices,
+        "export_megabytes": round(payload_bytes / 1_048_576, 2),
+    }
