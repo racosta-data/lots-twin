@@ -12,3 +12,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
+
+# Generated publication files for the visor (decision 0014): produced from data/, never versioned
+viewer/
+viz/publication.geojson
+viz/manifest.json
