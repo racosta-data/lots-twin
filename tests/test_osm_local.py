@@ -1,6 +1,8 @@
 import json
 
-from lots_twin.pipeline.osm_local import measure_export, measure_lines
+import pytest
+
+from lots_twin.pipeline.osm_local import measure_export, measure_lines, parse_ways
 
 
 def square(x: float, y: float) -> dict:
@@ -59,3 +61,20 @@ def test_streamed_lines_give_the_same_result_as_the_collection() -> None:
 def test_the_geojson_sequence_record_separator_is_handled() -> None:
     lines = ["\x1e" + json.dumps(feature({"building": "yes"})) + "\n", "\n"]
     assert measure_lines(lines, 0)["buildings"] == 1
+
+
+FILEINFO = """File:
+  Format: PBF
+  Number of nodes: 1065849
+  Number of ways: 249618
+  Number of relations: 0
+"""
+
+
+def test_the_building_ways_are_read_from_fileinfo() -> None:
+    assert parse_ways(FILEINFO) == 249618
+
+
+def test_missing_ways_line_is_an_error_not_zero() -> None:
+    with pytest.raises(ValueError):
+        parse_ways("File:\n  Number of nodes: 5\n")
