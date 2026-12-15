@@ -4,6 +4,8 @@ Input: a GeoJSON exported with `osmium export` from buildings already clipped to
 its OSM tags as properties. The rules here are pure and tested offline.
 """
 
+import json
+from collections.abc import Iterable
 from typing import Any
 
 # Above this share of buildings with a real height or level count, the 3D layer uses real heights (decision 0013).
@@ -53,3 +55,12 @@ def measure_export(collection: dict[str, Any], payload_bytes: int) -> dict[str, 
         "vertices": vertices,
         "export_megabytes": round(payload_bytes / 1_048_576, 2),
     }
+
+
+def measure_lines(lines: Iterable[str], payload_bytes: int) -> dict[str, Any]:
+    """The same rules as measure_export, read from a GeoJSON sequence (RFC 8142): one feature per line.
+
+    Each line is parsed and dropped, so memory stays flat however many buildings the file holds.
+    """
+    features = (json.loads(line.strip().lstrip("\x1e")) for line in lines if line.strip().lstrip("\x1e"))
+    return measure_export({"features": features}, payload_bytes)

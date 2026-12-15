@@ -1,4 +1,6 @@
-from lots_twin.pipeline.osm_local import measure_export
+import json
+
+from lots_twin.pipeline.osm_local import measure_export, measure_lines
 
 
 def square(x: float, y: float) -> dict:
@@ -40,3 +42,20 @@ def test_levels_alone_count_as_real_heights() -> None:
 def test_an_empty_export_is_zero() -> None:
     out = measure_export({"features": []}, 0)
     assert out["buildings"] == 0 and out["use_real_heights"] is False
+
+
+def test_streamed_lines_give_the_same_result_as_the_collection() -> None:
+    feats = [
+        feature({"building": "yes", "height": "9"}),
+        feature({"building": "yes"}),
+        feature({"building": "yes", "building:levels": "2"}),
+    ]
+    lines = [json.dumps(f) for f in feats]
+    streamed = measure_lines(lines, 1024)
+    whole = measure_export({"features": feats}, 1024)
+    assert streamed == whole
+
+
+def test_the_geojson_sequence_record_separator_is_handled() -> None:
+    lines = ["\x1e" + json.dumps(feature({"building": "yes"})) + "\n", "\n"]
+    assert measure_lines(lines, 0)["buildings"] == 1
