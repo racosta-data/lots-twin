@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from lots_twin.pipeline.footprint import municipality_ring  # noqa: E402
-from lots_twin.pipeline.osm_local import measure_export  # noqa: E402
+from lots_twin.pipeline.osm_local import measure_lines  # noqa: E402
 from lots_twin.pipeline.territory import read_municipality  # noqa: E402
 
 LAYER = ROOT / "data/territories/MGN_ADM_MPIO_GRAFICO.geojson"
@@ -28,7 +28,7 @@ SOURCE = OSM / "colombia-latest.osm.pbf"
 POLY = OSM / "municipality-08001.geojson"
 CLIPPED = OSM / "barranquilla.osm.pbf"
 BUILDINGS = OSM / "buildings.osm.pbf"
-EXPORT = OSM / "buildings.geojson"
+EXPORT = OSM / "buildings.geojsonseq"
 REPORT = OSM / "buildings-measured.json"
 
 
@@ -58,9 +58,10 @@ def main() -> int:
     write_polygon()
     run(["osmium", "extract", "-p", str(POLY), str(SOURCE), "-o", str(CLIPPED), "--overwrite"])
     run(["osmium", "tags-filter", str(CLIPPED), "w/building", "-o", str(BUILDINGS), "--overwrite"])
-    run(["osmium", "export", str(BUILDINGS), "-o", str(EXPORT), "--overwrite"])
-    raw = EXPORT.read_bytes()
-    report = measure_export(json.loads(raw), payload_bytes=len(raw))
+    run(["osmium", "export", str(BUILDINGS), "-f", "geojsonseq", "-o", str(EXPORT), "--overwrite"])
+    size = EXPORT.stat().st_size
+    with EXPORT.open(encoding="utf-8") as fh:
+        report = measure_lines(fh, payload_bytes=size)
     report["attribution"] = "© OpenStreetMap contributors, ODbL"
     REPORT.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(report, indent=2, ensure_ascii=False))
