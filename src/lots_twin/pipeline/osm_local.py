@@ -76,3 +76,31 @@ def parse_ways(fileinfo_text: str) -> int:
     if match is None:
         raise ValueError("osmium fileinfo output has no 'Number of ways' line")
     return int(match.group(1))
+
+
+def tag_measured(line: str) -> str | None:
+    """One GeoJSON-seq line with a boolean `measured` property: true only where a height or level count is in OSM.
+
+    Returns None for a blank line. The 2D base layer keeps every building; the 3D layer filters on `measured`.
+    """
+    body = line.strip().lstrip("\x1e")
+    if not body:
+        return None
+    feature = json.loads(body)
+    props = feature.get("properties") or {}
+    props["measured"] = ("height" in props) or ("building:levels" in props)
+    feature["properties"] = props
+    return json.dumps(feature, ensure_ascii=False)
+
+
+def count_measured(tagged: Iterable[str]) -> tuple[int, int]:
+    """(features, measured) of tagged GeoJSON-seq lines. Reads the parsed `measured` flag, never the text."""
+    total = 0
+    measured = 0
+    for line in tagged:
+        if not line.strip():
+            continue
+        props = json.loads(line)["properties"]
+        total += 1
+        measured += props.get("measured") is True
+    return total, measured

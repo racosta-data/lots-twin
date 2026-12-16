@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from lots_twin.pipeline.osm_local import measure_export, measure_lines, parse_ways
+from lots_twin.pipeline.osm_local import count_measured, measure_export, measure_lines, parse_ways, tag_measured
 
 
 def square(x: float, y: float) -> dict:
@@ -78,3 +78,28 @@ def test_the_building_ways_are_read_from_fileinfo() -> None:
 def test_missing_ways_line_is_an_error_not_zero() -> None:
     with pytest.raises(ValueError):
         parse_ways("File:\n  Number of nodes: 5\n")
+
+
+def test_a_measured_height_or_level_count_is_marked() -> None:
+    h = json.loads(tag_measured(json.dumps(feature({"building": "yes", "height": "9"}))))
+    levels = json.loads(tag_measured(json.dumps(feature({"building": "yes", "building:levels": "3"}))))
+    n = json.loads(tag_measured(json.dumps(feature({"building": "yes"}))))
+    assert h["properties"]["measured"] is True
+    assert levels["properties"]["measured"] is True
+    assert n["properties"]["measured"] is False
+
+
+def test_blank_lines_are_skipped_and_the_separator_is_handled() -> None:
+    assert tag_measured("   \n") is None
+    line = "\x1e" + json.dumps(feature({"building": "yes"})) + "\n"
+    assert json.loads(tag_measured(line))["properties"]["measured"] is False
+
+
+def test_count_reads_the_parsed_flag_not_the_text() -> None:
+    lines = [
+        tag_measured(json.dumps(feature({"building": "yes", "height": "9"}))),
+        tag_measured(json.dumps(feature({"building": "yes", "building:levels": "3"}))),
+        tag_measured(json.dumps(feature({"building": "yes"}))),
+        "   ",
+    ]
+    assert count_measured([line for line in lines if line is not None]) == (3, 2)
