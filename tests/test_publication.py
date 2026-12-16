@@ -55,6 +55,7 @@ def test_the_manifest_records_its_provenance() -> None:
     assert m["validated_scenes"] == 1 and m["scenes"] == ["a"]
     assert m["minimum_observations"] == 2 and m["unobserved_pixels"] == 3
     assert m["source_zones"] == "zones-current.json"
+    assert m["schema"] == "lots-twin/publication-manifest/v1"
 
 
 def test_an_empty_publication_is_refused() -> None:

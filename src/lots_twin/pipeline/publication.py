@@ -17,6 +17,8 @@ from .pixels import MIN_OBSERVATIONS
 from .usable_coverage import OBSERVED
 
 ZONES_NAME = "zones-current.json"
+# Version of the manifest contract (decision 0015). A reader refuses any other value.
+MANIFEST_SCHEMA = "lots-twin/publication-manifest/v1"
 
 
 def check_zones_path(path: Path) -> None:
@@ -51,6 +53,7 @@ def build_manifest(
     if not scenes:
         raise ContractError("no validated scene in the zones file: nothing to publish")
     return {
+        "schema": MANIFEST_SCHEMA,
         "source_zones": ZONES_NAME,
         "validated_scenes": len(scenes),
         "scenes": scenes,
