@@ -7,7 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "viz" / "index.html"
-ARTIFACTS = {"publication.geojson", "manifest.json"}
+ARTIFACTS = {"manifest.json"}
 
 
 def _page() -> str:
@@ -31,9 +31,25 @@ def test_maplibre_is_pinned_to_an_exact_version() -> None:
 
 def test_external_resources_come_only_from_the_pinned_cdn() -> None:
     urls = re.findall(r'(?:src|href)="(https?://[^"]+)"', _page())
-    assert urls and all(u.startswith("https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/") for u in urls)
+    allowed = ("https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/", "https://cdn.jsdelivr.net/npm/pmtiles@3.2.0/")
+    assert urls and all(u.startswith(allowed) for u in urls)
+
+
+def test_pmtiles_is_pinned_to_an_exact_version() -> None:
+    assert "pmtiles@3.2.0/dist/pmtiles.js" in _page()
+    assert not re.search(r"pmtiles@(latest|\^|~)", _page())
 
 
 @pytest.mark.parametrize("forbidden", ["localStorage", "sessionStorage", "indexedDB"])
 def test_no_browser_storage(forbidden: str) -> None:
     assert forbidden not in _page()
+
+
+def test_the_base_style_is_the_pinned_openfreemap_liberty_style() -> None:
+    assert 'style: "https://tiles.openfreemap.org/styles/liberty"' in _page()
+
+
+def test_the_provider_3d_buildings_are_hidden() -> None:
+    # Decision 0013: heights from the provider are estimates, so every extrusion layer of the base style is hidden.
+    assert 'layer.type === "fill-extrusion"' in _page()
+    assert '"visibility", "none"' in _page()
