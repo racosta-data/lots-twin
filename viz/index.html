@@ -6,6 +6,7 @@
 <title>Gemelo de Barranquilla</title>
 <!-- Module viz (decision 0014): reads only the published artifacts publication.geojson and manifest.json. -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/pmtiles@3.2.0/dist/pmtiles.js"></script>
 <style>
   html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
   #map { position: absolute; inset: 0; }
@@ -35,23 +36,25 @@
   // Both files sit next to this page; serve the folder (python -m http.server) because browsers block file:// fetches.
   // Wait for the map to be ready AND the data to be loaded: data that arrives after the map's load event
   // would otherwise never be added. Serve this folder (python -m http.server): browsers block file:// fetches.
-  const mapReady = new Promise(resolve => map.on("load", resolve));
-  const getJson = url => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
-  Promise.all([getJson("publication.geojson"), getJson("manifest.json"), mapReady]).then(([geo, manifest]) => {
-    map.addSource("observed", { type: "geojson", data: geo });
-    map.addLayer({ id: "observed", type: "fill", source: "observed",
+  // The map reads PMTiles archives next to this page (decision 0014). Only the manifest is fetched as JSON.
+  // Buildings are 2D for all; the 3D layer waits for a checked height format (see the revision notes).
+  const protocol = new pmtiles.Protocol();
+  maplibregl.addProtocol("pmtiles", protocol.tile);
+  map.on("load", () => {
+    map.addSource("observed", { type: "vector", url: "pmtiles://observed.pmtiles" });
+    map.addSource("buildings", { type: "vector", url: "pmtiles://buildings.pmtiles" });
+    map.addLayer({ id: "buildings-2d", type: "fill", source: "buildings", "source-layer": "buildings",
+                   paint: { "fill-color": "#4a5568", "fill-opacity": 0.6 } });
+    map.addLayer({ id: "observed", type: "fill", source: "observed", "source-layer": "observed",
                    paint: { "fill-color": "#2f855a", "fill-opacity": 0.85 } });
-    const bounds = new maplibregl.LngLatBounds();
-    for (const f of geo.features) {
-      for (const ring of f.geometry.coordinates) for (const c of ring) bounds.extend(c);
-    }
-    if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 30 });
+  });
+  fetch("manifest.json").then(r => { if (!r.ok) throw new Error("manifest"); return r.json(); }).then(manifest => {
     document.getElementById("info").textContent =
       `Escenas validadas: ${manifest.validated_scenes} · umbral: ${manifest.minimum_observations} · ` +
       `píxeles sin observación: ${manifest.unobserved_pixels}`;
   }).catch(() => {
     document.getElementById("info").textContent =
-      "No se encontraron los datos. Copia data/publication/viewer/ junto a esta página y sirve la carpeta.";
+      "No se encontraron los datos. Copia data/publication/viewer/ y data/tiles/ junto a esta página y sirve la carpeta.";
   });
 </script>
 </body>
