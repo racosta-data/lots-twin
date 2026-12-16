@@ -18,3 +18,4 @@ viewer/
 viz/publication.geojson
 viz/manifest.json
 scripts/download_one_scene.py
+viz/*.pmtiles
