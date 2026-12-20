@@ -6,6 +6,7 @@ its OSM tags as properties. The rules here are pure and tested offline.
 
 import json
 import re
+from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
@@ -104,3 +105,52 @@ def count_measured(tagged: Iterable[str]) -> tuple[int, int]:
         total += 1
         measured += props.get("measured") is True
     return total, measured
+
+
+_HEIGHT = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(m|mt|mts|metros?|meters?|metres?)?\s*$", re.IGNORECASE)
+
+
+def parse_height_m(raw: str) -> float | None:
+    """A height in metres from an OSM `height` value, or None if it is not a plain positive metre value.
+
+    Accepts "9", "9.5 m", "12,5 m", "12 metros". Anything else (feet, words, ranges, negatives, zero) is None,
+    so it is never drawn as measured (decision 0013).
+    """
+    match = _HEIGHT.match(raw)
+    if match is None:
+        return None
+    value = float(match.group(1).replace(",", "."))
+    return value if value > 0 else None
+
+
+def inventory_heights(tagged_or_raw: Iterable[str]) -> dict[str, Any]:
+    """Counts of how buildings carry height information. Read-only: it reports, it never assigns heights."""
+    buildings = 0
+    explicit = 0
+    parsed = 0
+    levels_only = 0
+    unparsed_samples: Counter[str] = Counter()
+    for line in tagged_or_raw:
+        body = line.strip().lstrip("\x1e")
+        if not body:
+            continue
+        props = json.loads(body).get("properties") or {}
+        if "building" not in props:
+            continue
+        buildings += 1
+        if "height" in props:
+            explicit += 1
+            value = parse_height_m(str(props["height"]))
+            if value is None:
+                unparsed_samples[str(props["height"])[:40]] += 1
+            else:
+                parsed += 1
+        elif "building:levels" in props:
+            levels_only += 1
+    return {
+        "buildings": buildings,
+        "explicit_height_tag": explicit,
+        "explicit_height_parsed_m": parsed,
+        "levels_only_not_converted": levels_only,
+        "unparsed_height_samples": unparsed_samples.most_common(15),
+    }
