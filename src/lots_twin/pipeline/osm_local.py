@@ -134,7 +134,13 @@ def inventory_heights(tagged_or_raw: Iterable[str]) -> dict[str, Any]:
         body = line.strip().lstrip("\x1e")
         if not body:
             continue
-        props = json.loads(body).get("properties") or {}
+        feature = json.loads(body)
+        geometry = feature.get("geometry") or {}
+        # Osmium exports each building as a LineString (its outline) and as a (Multi)Polygon: count only polygons,
+        # so one building is counted once. Points are entrances and other nodes, never buildings.
+        if geometry.get("type") not in ("Polygon", "MultiPolygon"):
+            continue
+        props = feature.get("properties") or {}
         if "building" not in props:
             continue
         buildings += 1
