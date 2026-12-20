@@ -53,3 +53,10 @@ def test_the_provider_3d_buildings_are_hidden() -> None:
     # Decision 0013: heights from the provider are estimates, so every extrusion layer of the base style is hidden.
     assert 'layer.type === "fill-extrusion"' in _page()
     assert '"visibility", "none"' in _page()
+
+
+def test_the_3d_layer_uses_only_the_numeric_measured_height() -> None:
+    page = _page()
+    assert 'type: "fill-extrusion", source: "buildings"' in page
+    assert '["has", "height_m"]' in page
+    assert '["to-number", ["get", "height_m"]]' in page

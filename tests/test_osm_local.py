@@ -158,3 +158,15 @@ def test_inventory_counts_each_building_once_as_a_polygon() -> None:
     out = inventory_heights([json.dumps(poly), json.dumps(outline), json.dumps(entrance)])
     assert out["buildings"] == 1
     assert out["explicit_height_tag"] == 1
+
+
+def test_a_plain_metre_height_is_exported_as_a_number() -> None:
+    out = json.loads(tag_measured(json.dumps(feature({"building": "yes", "height": "9.5 m"}))))
+    assert out["properties"]["height_m"] == 9.5
+
+
+def test_levels_and_unreadable_heights_get_no_height_m() -> None:
+    levels = json.loads(tag_measured(json.dumps(feature({"building": "yes", "building:levels": "4"}))))
+    tall = json.loads(tag_measured(json.dumps(feature({"building": "yes", "height": "12 ft"}))))
+    assert "height_m" not in levels["properties"]
+    assert "height_m" not in tall["properties"]

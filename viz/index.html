@@ -50,6 +50,12 @@
     map.addSource("buildings", { type: "vector", url: "pmtiles://buildings.pmtiles" });
     map.addLayer({ id: "buildings-2d", type: "fill", source: "buildings", "source-layer": "buildings",
                    paint: { "fill-color": "#4a5568", "fill-opacity": 0.6 } });
+    // 3D only for a measured height in metres (decision 0016): height_m is numeric and exists only then.
+    map.addLayer({ id: "buildings-3d", type: "fill-extrusion", source: "buildings", "source-layer": "buildings",
+                   filter: ["all", ["==", ["get", "measured"], true], ["has", "height_m"]],
+                   paint: { "fill-extrusion-color": "#63b3ed", "fill-extrusion-opacity": 0.9,
+                            "fill-extrusion-height": ["to-number", ["get", "height_m"]],
+                            "fill-extrusion-base": 0 } });
     map.addLayer({ id: "observed", type: "fill", source: "observed", "source-layer": "observed",
                    paint: { "fill-color": "#2f855a", "fill-opacity": 0.85 } });
   });

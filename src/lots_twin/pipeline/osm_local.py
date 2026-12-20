@@ -90,6 +90,10 @@ def tag_measured(line: str) -> str | None:
     feature = json.loads(body)
     props = feature.get("properties") or {}
     props["measured"] = ("height" in props) or ("building:levels" in props)
+    # Decision 0016: the 3D layer reads this numeric value only, and only when the height is a plain metre value.
+    height_m = parse_height_m(str(props["height"])) if "height" in props else None
+    if height_m is not None:
+        props["height_m"] = height_m
     feature["properties"] = props
     return json.dumps(feature, ensure_ascii=False)
 
