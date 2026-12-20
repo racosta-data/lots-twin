@@ -137,3 +137,24 @@ def test_inventory_counts_without_assigning_heights() -> None:
     assert out["explicit_height_tag"] == 2 and out["explicit_height_parsed_m"] == 1
     assert out["levels_only_not_converted"] == 1
     assert out["unparsed_height_samples"] == [("12 ft", 1)]
+
+
+def test_inventory_counts_each_building_once_as_a_polygon() -> None:
+    poly = {
+        "type": "Feature",
+        "geometry": {"type": "Polygon", "coordinates": []},
+        "properties": {"building": "yes", "height": "9"},
+    }
+    outline = {
+        "type": "Feature",
+        "geometry": {"type": "LineString", "coordinates": []},
+        "properties": {"building": "yes", "height": "9"},
+    }
+    entrance = {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [0, 0]},
+        "properties": {"building": "yes", "height": "9"},
+    }
+    out = inventory_heights([json.dumps(poly), json.dumps(outline), json.dumps(entrance)])
+    assert out["buildings"] == 1
+    assert out["explicit_height_tag"] == 1
