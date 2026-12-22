@@ -57,6 +57,32 @@ def test_the_provider_3d_buildings_are_hidden() -> None:
 
 def test_the_3d_layer_uses_only_the_numeric_measured_height() -> None:
     page = _page()
-    assert 'type: "fill-extrusion", source: "buildings"' in page
+    assert 'type: "fill-extrusion", source: "measured"' in page
+    assert "pmtiles://measured.pmtiles" in page
     assert '["has", "height_m"]' in page
     assert '["to-number", ["get", "height_m"]]' in page
+
+
+def test_the_view_starts_in_2d_and_a_button_tilts_it_to_read_the_3d() -> None:
+    page = _page()
+    assert 'id="toggle3d"' in page
+    assert "pitch: tilted ? 60 : 0" in page
+    assert "let tilted = true;" in page
+
+
+def test_the_view_opens_tilted_in_3d() -> None:
+    page = _page()
+    assert "pitch: 60," in page
+    assert "bearing: -20," in page
+
+
+def test_the_observed_mask_is_a_soft_background_under_the_buildings() -> None:
+    page = _page()
+    assert page.index('id: "observed"') < page.index('id: "buildings-2d"') < page.index('id: "buildings-3d"')
+    assert '"fill-opacity": 0.14' in page
+
+
+def test_a_measured_building_can_be_audited_on_click() -> None:
+    page = _page()
+    assert 'map.on("click", "buildings-3d"' in page
+    assert "OSM way:" in page
