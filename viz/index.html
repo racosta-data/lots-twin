@@ -21,6 +21,7 @@
   <strong>Barranquilla: observado</strong>
   <div><span class="sw" style="background:#2f855a"></span> observado por 2 o más escenas validadas</div>
   <div><span class="sw" style="background:#fff"></span> sin observación válida: no se pinta</div>
+  <button id="toggle3d" type="button" style="margin-top:6px;width:100%;padding:4px;cursor:pointer">Ver en 2D</button>
   <div id="info" style="margin-top:6px;color:#52606d"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -28,8 +29,10 @@
   const map = new maplibregl.Map({
     container: "map",
     style: "https://tiles.openfreemap.org/styles/liberty",
-    center: [-74.84, 10.99],
-    zoom: 10.5,
+    center: [-74.8098, 10.9848],
+    zoom: 13,
+    pitch: 60,
+    bearing: -20,
   });
   map.addControl(new maplibregl.NavigationControl(), "top-right");
 
@@ -48,16 +51,28 @@
     }
     map.addSource("observed", { type: "vector", url: "pmtiles://observed.pmtiles" });
     map.addSource("buildings", { type: "vector", url: "pmtiles://buildings.pmtiles" });
-    map.addLayer({ id: "buildings-2d", type: "fill", source: "buildings", "source-layer": "buildings",
-                   paint: { "fill-color": "#4a5568", "fill-opacity": 0.6 } });
-    // 3D only for a measured height in metres (decision 0016): height_m is numeric and exists only then.
-    map.addLayer({ id: "buildings-3d", type: "fill-extrusion", source: "buildings", "source-layer": "buildings",
-                   filter: ["all", ["==", ["get", "measured"], true], ["has", "height_m"]],
-                   paint: { "fill-extrusion-color": "#63b3ed", "fill-extrusion-opacity": 0.9,
-                            "fill-extrusion-height": ["to-number", ["get", "height_m"]],
-                            "fill-extrusion-base": 0 } });
+    map.addSource("measured", { type: "vector", url: "pmtiles://measured.pmtiles" });
+    // Order matters: the observed mask is a soft background; buildings sit above it.
     map.addLayer({ id: "observed", type: "fill", source: "observed", "source-layer": "observed",
-                   paint: { "fill-color": "#2f855a", "fill-opacity": 0.85 } });
+                   paint: { "fill-color": "#38a169", "fill-opacity": 0.14 } });
+    map.addLayer({ id: "observed-edge", type: "line", source: "observed", "source-layer": "observed",
+                   paint: { "line-color": "#2f855a", "line-width": 0.8, "line-opacity": 0.6 } });
+    map.addLayer({ id: "buildings-2d", type: "fill", source: "buildings", "source-layer": "buildings", minzoom: 13,
+                   paint: { "fill-color": "#cbd5e0", "fill-opacity": 0.85 } });
+    map.addLayer({ id: "buildings-2d-edge", type: "line", source: "buildings", "source-layer": "buildings", minzoom: 13,
+                   paint: { "line-color": "#718096", "line-width": 0.5 } });
+    // 3D only for a measured height in metres (decision 0016): height_m is numeric and exists only then.
+    map.addLayer({ id: "buildings-3d", type: "fill-extrusion", source: "measured", "source-layer": "measured",
+                   filter: ["all", ["==", ["get", "measured"], true], ["has", "height_m"]],
+                   paint: { "fill-extrusion-color": "#f59e0b", "fill-extrusion-opacity": 0.95,
+                            "fill-extrusion-height": ["to-number", ["get", "height_m"]], "fill-extrusion-base": 0 } });
+  });
+  // Starts in 2D (the quality reading is top-down). The button tilts the view to read the measured 3D heights.
+  let tilted = true;
+  document.getElementById("toggle3d").addEventListener("click", () => {
+    tilted = !tilted;
+    map.easeTo({ pitch: tilted ? 60 : 0, bearing: tilted ? -20 : 0, duration: 800 });
+    document.getElementById("toggle3d").textContent = tilted ? "Ver en 2D" : "Ver en 3D";
   });
   fetch("manifest.json").then(r => { if (!r.ok) throw new Error("manifest"); return r.json(); }).then(manifest => {
     document.getElementById("info").textContent =
@@ -67,6 +82,19 @@
     document.getElementById("info").textContent =
       "No se encontraron los datos. Copia data/publication/viewer/ y data/tiles/ junto a esta página y sirve la carpeta.";
   });
+
+// Audit layer: a click on a measured building shows its OSM id and its measured height (decision 0017).
+map.on("load", () => {
+  map.on("mouseenter", "buildings-3d", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseleave", "buildings-3d", () => { map.getCanvas().style.cursor = ""; });
+  map.on("click", "buildings-3d", (e) => {
+    const p = e.features[0].properties;
+    new maplibregl.Popup({ maxWidth: "260px" }).setLngLat(e.lngLat).setHTML(
+      `<b>Edificio con altura medida</b><br>OSM way: ${p.osm_id ?? "sin id"}<br>` +
+      `Altura medida: ${p.height_m} m<br><small>Fuente: etiqueta height de OpenStreetMap</small>`
+    ).addTo(map);
+  });
+});
 </script>
 </body>
 </html>
