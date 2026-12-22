@@ -5,6 +5,7 @@ import pytest
 from lots_twin.pipeline.osm_local import (
     count_measured,
     inventory_heights,
+    is_measured_3d,
     measure_export,
     measure_lines,
     parse_height_m,
@@ -170,3 +171,35 @@ def test_levels_and_unreadable_heights_get_no_height_m() -> None:
     tall = json.loads(tag_measured(json.dumps(feature({"building": "yes", "height": "12 ft"}))))
     assert "height_m" not in levels["properties"]
     assert "height_m" not in tall["properties"]
+
+
+def test_outlines_and_points_are_not_kept_as_buildings() -> None:
+    outline = {
+        "type": "Feature",
+        "geometry": {"type": "LineString", "coordinates": []},
+        "properties": {"building": "yes"},
+    }
+    entrance = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [0, 0]}, "properties": {}}
+    assert tag_measured(json.dumps(outline)) is None
+    assert tag_measured(json.dumps(entrance)) is None
+
+
+def test_the_osm_id_is_the_way_number_so_a_building_counts_once() -> None:
+    poly = {
+        "type": "Feature",
+        "id": "a123456",
+        "geometry": {"type": "Polygon", "coordinates": []},
+        "properties": {"building": "yes"},
+    }
+    out = json.loads(tag_measured(json.dumps(poly)))
+    assert out["properties"]["osm_id"] == 123456
+
+
+def test_only_buildings_with_a_height_m_are_selected_for_3d() -> None:
+    with_height = json.dumps(feature({"building": "yes", "height": "9", "measured": True, "height_m": 9.0}))
+    levels = json.dumps(feature({"building": "yes", "building:levels": "4", "measured": True}))
+    plain = json.dumps(feature({"building": "yes"}))
+    assert is_measured_3d(with_height) is True
+    assert is_measured_3d(levels) is False
+    assert is_measured_3d(plain) is False
+    assert is_measured_3d("   ") is False

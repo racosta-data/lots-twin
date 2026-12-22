@@ -58,7 +58,19 @@ def main() -> int:
     write_polygon()
     run(["osmium", "extract", "-p", str(POLY), str(SOURCE), "-o", str(CLIPPED), "--overwrite"])
     run(["osmium", "tags-filter", str(CLIPPED), "w/building", "-o", str(BUILDINGS), "--overwrite"])
-    run(["osmium", "export", str(BUILDINGS), "-f", "geojsonseq", "-o", str(EXPORT), "--overwrite"])
+    run(
+        [
+            "osmium",
+            "export",
+            str(BUILDINGS),
+            "-f",
+            "geojsonseq",
+            "--add-unique-id=type_id",
+            "-o",
+            str(EXPORT),
+            "--overwrite",
+        ]
+    )
     size = EXPORT.stat().st_size
     osmium_path = shutil.which("osmium")
     if osmium_path is None:
