@@ -1,4 +1,4 @@
-.PHONY: install test check fmt simulate hooks
+.PHONY: install test check fmt simulate hooks viz
 
 install:
 	pip install -e ".[dev,geo]"
@@ -23,6 +23,12 @@ check:
 
 simulate:
 	python -m lots_twin.pipeline.cli simulate
+
+# Serves the viewer with Range support. Frees port 8001 first so an old server cannot answer.
+viz:
+	-pkill -f "scripts/serve_viz.py"
+	sleep 1
+	python scripts/serve_viz.py 8001
 
 # Installs a git hook that refuses a commit containing secrets or data files. Run once per clone.
 hooks:
