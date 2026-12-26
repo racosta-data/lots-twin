@@ -82,14 +82,23 @@ def parse_ways(fileinfo_text: str) -> int:
 def tag_measured(line: str) -> str | None:
     """One GeoJSON-seq line with a boolean `measured` property: true only where a height or level count is in OSM.
 
-    Returns None for a blank line. The 2D base layer keeps every building; the 3D layer filters on `measured`.
+    Returns None for a blank line and for anything that is not a building polygon.
     """
     body = line.strip().lstrip("\x1e")
     if not body:
         return None
     feature = json.loads(body)
+    geometry = feature.get("geometry") or {}
+    # Only the polygon is kept: the outline (LineString) is the same building and would be counted twice.
+    if geometry.get("type") not in ("Polygon", "MultiPolygon"):
+        return None
     props = feature.get("properties") or {}
     props["measured"] = ("height" in props) or ("building:levels" in props)
+    # Stable OSM id (the number of the way, from `osmium export --add-unique-id=type_id`): counts a building once.
+    raw_id = str(feature.get("id") or "")
+    digits = raw_id.lstrip("waer")
+    if digits.isdigit():
+        props["osm_id"] = int(digits)
     # Decision 0016: the 3D layer reads this numeric value only, and only when the height is a plain metre value.
     height_m = parse_height_m(str(props["height"])) if "height" in props else None
     if height_m is not None:
@@ -164,3 +173,12 @@ def inventory_heights(tagged_or_raw: Iterable[str]) -> dict[str, Any]:
         "levels_only_not_converted": levels_only,
         "unparsed_height_samples": unparsed_samples.most_common(15),
     }
+
+
+def is_measured_3d(line: str) -> bool:
+    """True when a tagged GeoJSON-seq line is a building with a plain metre height (decision 0016)."""
+    body = line.strip().lstrip("\x1e")
+    if not body:
+        return False
+    props = json.loads(body).get("properties") or {}
+    return "height_m" in props
