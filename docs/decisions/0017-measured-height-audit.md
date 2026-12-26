@@ -1,6 +1,6 @@
 # 0017. Auditing measured heights in the viewer (16 dic 2026)
 
-Maintainer: `racosta-data`. Status: proposed, pending maintainer approval.
+Maintainer: `racosta-data`. Status: En main.
 
 ## Decision
 

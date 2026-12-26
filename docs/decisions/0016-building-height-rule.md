@@ -1,6 +1,6 @@
 # 0016. Heights for the 3D layer: only the explicit measured height (16 dic 2026)
 
-Maintainer: `racosta-data`. Status: proposed, pending maintainer approval.
+Maintainer: `racosta-data`. Status: En main.
 
 ## Measured (Barranquilla, clipped to the official polygon)
 
