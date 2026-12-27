@@ -21,6 +21,9 @@
   <strong>Barranquilla: observado</strong>
   <div><span class="sw" style="background:#2f855a"></span> observado por 2 o más escenas validadas</div>
   <div><span class="sw" style="background:#fff"></span> sin observación válida: no se pinta</div>
+  <button id="darkmode" type="button" style="margin-top:6px;width:100%;padding:4px;cursor:pointer">Modo oscuro</button>
+  <button id="estimated" type="button" style="margin-top:6px;width:100%;padding:4px;cursor:pointer">Mostrar alturas estimadas</button>
+  <div id="estimated-note" style="margin-top:4px;color:#744210;font-size:11px"></div>
   <button id="toggle3d" type="button" style="margin-top:6px;width:100%;padding:4px;cursor:pointer">Ver en 2D</button>
   <div id="info" style="margin-top:6px;color:#52606d"></div>
 </div>
@@ -43,29 +46,62 @@
   // Buildings are 2D for all; the 3D layer waits for a checked height format (see the revision notes).
   const protocol = new pmtiles.Protocol();
   maplibregl.addProtocol("pmtiles", protocol.tile);
-  map.on("load", () => {
+  let dark = false;
+  let showEstimated = false;
+  function setEstimatedAvailable(ok) {
+    document.getElementById("estimated").disabled = !ok;
+    document.getElementById("estimated-note").textContent = ok
+      ? (showEstimated ? "Alturas estimadas por el proveedor: no medidas, solo visuales" : "")
+      : "Alturas estimadas solo en modo claro (el estilo oscuro no las trae)";
+  }
+  function addDataLayers() {
+    if (map.getSource("observed")) return; // already there for this style: never add twice
+    try {
     // The base style's own 3D buildings take heights estimated by the provider. Decision 0013 forbids that:
     // hide every extrusion layer of the base style, so only measured heights are ever drawn in 3D.
     for (const layer of map.getStyle().layers) {
-      if (layer.type === "fill-extrusion") map.setLayoutProperty(layer.id, "visibility", "none");
+      if (layer.type === "fill-extrusion") map.setLayoutProperty(layer.id, "visibility", showEstimated ? "visible" : "none");
     }
     map.addSource("observed", { type: "vector", url: "pmtiles://observed.pmtiles" });
     map.addSource("buildings", { type: "vector", url: "pmtiles://buildings.pmtiles" });
     map.addSource("measured", { type: "vector", url: "pmtiles://measured.pmtiles" });
     // Order matters: the observed mask is a soft background; buildings sit above it.
     map.addLayer({ id: "observed", type: "fill", source: "observed", "source-layer": "observed",
-                   paint: { "fill-color": "#38a169", "fill-opacity": 0.14 } });
+                   paint: { "fill-color": "#38a169", "fill-opacity": dark ? 0.28 : 0.14 } });
     map.addLayer({ id: "observed-edge", type: "line", source: "observed", "source-layer": "observed",
+                   layout: { visibility: "none" },
                    paint: { "line-color": "#2f855a", "line-width": 0.8, "line-opacity": 0.6 } });
     map.addLayer({ id: "buildings-2d", type: "fill", source: "buildings", "source-layer": "buildings", minzoom: 13,
-                   paint: { "fill-color": "#cbd5e0", "fill-opacity": 0.85 } });
+                   paint: { "fill-color": dark ? "#4a5568" : "#cbd5e0", "fill-opacity": 0.85 } });
     map.addLayer({ id: "buildings-2d-edge", type: "line", source: "buildings", "source-layer": "buildings", minzoom: 13,
-                   paint: { "line-color": "#718096", "line-width": 0.5 } });
+                   paint: { "line-color": dark ? "#a0aec0" : "#718096", "line-width": 0.5 } });
     // 3D only for a measured height in metres (decision 0016): height_m is numeric and exists only then.
     map.addLayer({ id: "buildings-3d", type: "fill-extrusion", source: "measured", "source-layer": "measured",
                    filter: ["all", ["==", ["get", "measured"], true], ["has", "height_m"]],
                    paint: { "fill-extrusion-color": "#f59e0b", "fill-extrusion-opacity": 0.95,
                             "fill-extrusion-height": ["to-number", ["get", "height_m"]], "fill-extrusion-base": 0 } });
+    } catch (err) {
+      console.error("Capas de datos no añadidas tras cambiar el estilo:", err);
+    }
+  }
+  map.on("style.load", addDataLayers);
+  document.getElementById("darkmode").addEventListener("click", () => {
+    dark = !dark;
+    map.setStyle(dark ? "https://tiles.openfreemap.org/styles/dark" : "https://tiles.openfreemap.org/styles/liberty", { diff: false });
+    document.getElementById("darkmode").textContent = dark ? "Modo claro" : "Modo oscuro";
+    setEstimatedAvailable(!dark);
+  });
+  document.getElementById("estimated").addEventListener("click", () => {
+    showEstimated = !showEstimated;
+    for (const layer of map.getStyle().layers) {
+      if (layer.type === "fill-extrusion" && layer.id !== "buildings-3d") {
+        map.setLayoutProperty(layer.id, "visibility", showEstimated ? "visible" : "none");
+        map.setPaintProperty(layer.id, "fill-extrusion-opacity", 0.18);
+        map.setLayerZoomRange(layer.id, 15, 24);
+      }
+    }
+    document.getElementById("estimated").textContent = showEstimated ? "Ocultar alturas estimadas" : "Mostrar alturas estimadas";
+    document.getElementById("estimated-note").textContent = showEstimated ? "Alturas estimadas por el proveedor: no medidas, solo visuales" : "";
   });
   // Starts in 2D (the quality reading is top-down). The button tilts the view to read the measured 3D heights.
   let tilted = true;
